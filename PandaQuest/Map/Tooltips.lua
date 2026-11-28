@@ -309,8 +309,18 @@ function M.ShowVendorsOnMap(itemID)
         end
     end
     if not firstMap then return false end
-    if frame.SetMapID then pcall(frame.SetMapID, frame, firstMap) end
-    if not frame:IsShown() then frame:Show() end
+    -- Calling WorldMapFrame:SetMapID or :Show() from addon code taints the map canvas: the next
+    -- time the player opens or closes the map in combat, Blizzard's own pin code is blocked
+    -- (ADDON_ACTION_BLOCKED ... SetPassThroughButtons). Open it through a secure path only:
+    -- C_Map.OpenWorldMap where the client has it, otherwise the UI panel manager on the
+    -- player's current zone (the vendor pins are still placed on their own maps).
+    local cmap = _G.C_Map
+    if cmap and type(cmap.OpenWorldMap) == "function" then
+        if pcall(cmap.OpenWorldMap, firstMap) then return true end
+    end
+    if not frame:IsShown() and type(ShowUIPanel) == "function" then
+        pcall(ShowUIPanel, frame)
+    end
     return true
 end
 
