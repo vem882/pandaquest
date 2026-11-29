@@ -4,6 +4,12 @@ All notable changes to PandaQuest are documented here.
 
 Older data syncs: see each version's GitHub release notes and https://pd.zroot.it/changelog
 
+## [0.2.891] - 2026-11-29
+
+- quest - use one place for a giver or hand-in so the arrow, card and map pin agree
+- quest - pick givers deterministically and mark the nearest copy of one on screen
+- map - glow on kill and loot targets, on the map and on their nameplates
+
 ## [0.2.627] - 2026-11-20
 
 Data from the PandaQuest portal.

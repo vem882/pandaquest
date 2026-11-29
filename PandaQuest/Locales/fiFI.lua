@@ -1010,6 +1010,10 @@ local T = {
         "Ristikkäiset miekat",
     ["PandaQuest's kill pin"] =
         "PandaQuestin tappomerkki",
+    ["Make kill and loot targets glow"] =
+        "Näytä tapettavien ja kerättävien kohteiden hehku",
+    ["A soft halo around the mark on NPCs and objects your quests need you to kill or loot."] =
+        "Hellävarainen hehku merkin ympärillä NPC:issä ja objekteissa, jotka tehtävät vaativat tappamaan tai keräämään.",
     ["Tint the health bar"] =
         "Väritä elämäpalkki",
     ["A gold wash over the nameplate's health bar, with Blizzard's own nameplates."] =

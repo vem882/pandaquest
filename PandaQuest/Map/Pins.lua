@@ -159,6 +159,14 @@ local function acquirePin()
     pin.glow:SetPoint("CENTER", pin, "CENTER", 0, 0)
     pin.glow:SetTexture(ns.Icons and ns.Icons.Get("glow") or nil)
     pin.glow:Hide()
+    -- A quiet, always-on halo for the things a quest asks you to kill or collect.  It is separate
+    -- from pin.glow: the latter is the pulse of the current target and owns the motion tween.
+    pin.halo = pin:CreateTexture(nil, "BACKGROUND")
+    pin.halo:SetPoint("CENTER", pin, "CENTER", 0, 0)
+    pin.halo:SetTexture(ns.Icons and ns.Icons.Get("glow") or nil)
+    if pin.halo.SetBlendMode then pin.halo:SetBlendMode("ADD") end
+    pin.halo:SetAlpha(0.35)
+    pin.halo:Hide()
     pin.texture = pin:CreateTexture(nil, "OVERLAY")
     pin.texture:SetPoint("CENTER", pin, "CENTER", 0, 0)
     if pin.CreateMaskTexture and pin.texture.AddMaskTexture and pin.texture.RemoveMaskTexture then
@@ -311,6 +319,27 @@ local function applyLook(pin, spec, minimap)
     -- session already emptied. Written on every apply, not only when it is below 1, so a node that
     -- has come back stops being faint without waiting for a fresh frame out of the pool.
     if pin.SetAlpha then pin:SetAlpha((spec and spec.alpha) or 1) end
+    -- Kill, loot and gathering objectives carry a soft halo even when they are not the current
+    -- target; a "talk to" NPC or a turn-in keeps the plain pin.
+    local collectible = false
+    for _, target in ipairs(spec and spec.targets or {}) do
+        if target.kind == "OBJECTIVE" then
+            if target.entityType == "item" or target.entityType == "object"
+                or (target.entityType == "npc" and not target.isTalk) then
+                collectible = true
+                break
+            end
+        end
+    end
+    if pin.halo then
+        if collectible then
+            local size = (pin.baseSize or 16) * 1.7
+            pin.halo:SetSize(size, size)
+            pin.halo:Show()
+        else
+            pin.halo:Hide()
+        end
+    end
 end
 
 local function applyHighlight(pin)

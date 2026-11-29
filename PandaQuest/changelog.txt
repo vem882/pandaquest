@@ -1,3 +1,10 @@
+0.2.891
+- quest - use one place for a giver or hand-in so the arrow, card and map pin agree
+
+- quest - pick givers deterministically and mark the nearest copy of one on screen
+
+- map - glow on kill and loot targets, on the map and on their nameplates
+
 - Tooltips - Use Shift+M to show an item's known vendors on the map while it is hovered.
 
 - Fix Sync when WoW Forever has not supplied a realm name yet.

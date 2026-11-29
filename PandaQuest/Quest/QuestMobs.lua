@@ -59,6 +59,7 @@ local wipe = wipe or table.wipe
 
 ns.DEFAULTS.profile.questMobs = ns.DEFAULTS.profile.questMobs or {
     icon = "slay",      -- the kill mark: "quest" | "swords" | "slay"
+    glow = true,        -- a soft halo around kill and loot marks
     tint = false,       -- a gold wash over the nameplate's health bar
     tooltip = true,     -- "Quest: <title> (3/8)" on the unit tooltip
     size = 1,
@@ -398,6 +399,10 @@ local function acquire(plate, role)
         icon = CreateFrame("Frame", nil, plate)
         icon.texture = icon:CreateTexture(nil, "OVERLAY")
         icon.texture:SetAllPoints(icon)
+        icon.glow = icon:CreateTexture(nil, "BACKGROUND")
+        icon.glow:SetTexture("Interface\\AddOns\\PandaQuest\\Textures\\arrow_glow")
+        if icon.glow.SetBlendMode then icon.glow:SetBlendMode("ADD") end
+        icon.glow:SetAlpha(0.55)
         icon.tint = icon:CreateTexture(nil, "OVERLAY")
         icon.tint:SetColorTexture(1, 0.82, 0.2, 0.35)
         if icon.tint.SetBlendMode then icon.tint:SetBlendMode("ADD") end
@@ -409,6 +414,12 @@ local function acquire(plate, role)
     icon:SetFrameLevel((plate.GetFrameLevel and plate:GetFrameLevel() or 0) + 10)
     applyIcon(icon, role)
     icon.role = role
+    -- The halo sits behind the mark so kill and loot targets read at a glance; it is one static
+    -- ADD-blend texture, not a per-frame animation, and follows the icon's size on every acquire.
+    icon.glow:ClearAllPoints()
+    icon.glow:SetPoint("CENTER", icon, "CENTER", 0, 0)
+    icon.glow:SetSize((icon:GetWidth() or ICON_SIZE) * 2.2, (icon:GetHeight() or ICON_SIZE) * 2.2)
+    if role == "kill" and profile().glow ~= false then icon.glow:Show() else icon.glow:Hide() end
     -- The tint lies over Blizzard's health bar only when that bar is the one on screen; a nameplate
     -- addon that hides it gets the icon alone.
     icon.tint:Hide()
@@ -597,6 +608,10 @@ function M.BuildOptions()
             size = { type = "range", order = 3, name = L["Size"], min = 0.5, max = 2, step = 0.05, isPercent = true,
                 disabled = off, get = function() return profile().size or 1 end,
                 set = function(_, value) set("size", value) end },
+            glow = { type = "toggle", order = 9, width = "full", name = L["Make kill and loot targets glow"],
+                desc = L["A soft halo around the mark on NPCs and objects your quests need you to kill or loot."],
+                disabled = off, get = function() return profile().glow ~= false end,
+                set = function(_, value) set("glow", value and true or false) end },
             tint = { type = "toggle", order = 4, width = "full", name = L["Tint the health bar"],
                 desc = L["A gold wash over the nameplate's health bar, with Blizzard's own nameplates."],
                 disabled = off, get = function() return profile().tint and true or false end,

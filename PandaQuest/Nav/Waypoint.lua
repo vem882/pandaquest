@@ -305,13 +305,23 @@ local function describeTarget(kind, target, questID, source)
     if target.entityType == "npc" then d.npcID = target.entityID
     elseif target.entityType == "object" then d.objectID = target.entityID end
     d.entityName = target.entityName
-    -- The hand-in NPC (or giver) may stand in several places: take the one in this zone, nearest.
+    -- A giver may stand in several places.  Pick the nearest one and write it BACK to the target:
+    -- the card, the arrow and the map pins then all read the same location instead of disagreeing.
     if (kind == "turnin" or kind == "pickup") and type(target.spawns) == "table" and ns.Player and ns.Player.GetPosition then
         local spawn = M.NearestSpawn(target.spawns, ns.Player.GetPosition())
         if spawn then
             local Zones = ns.Zones
-            d.uiMapID = spawn.uiMapID or (Zones and Zones.GetUiMapIdByAreaId and Zones.GetUiMapIdByAreaId(spawn.areaID)) or d.uiMapID
-            d.x, d.y, d.areaID = spawn.x, spawn.y, spawn.areaID
+            local uiMapID = spawn.uiMapID
+                or (Zones and Zones.GetUiMapIdByAreaId and Zones.GetUiMapIdByAreaId(spawn.areaID))
+                or target.uiMapID
+            local lib = hbd()
+            local wx, wy, instanceID
+            if uiMapID and lib then
+                wx, wy, instanceID = lib:GetWorldCoordinatesFromZone(spawn.x / 100, spawn.y / 100, uiMapID)
+            end
+            target.uiMapID, target.areaID, target.x, target.y = uiMapID, spawn.areaID, spawn.x, spawn.y
+            if wx then target.worldX, target.worldY, target.instanceID = wx, wy, instanceID end
+            d.uiMapID, d.areaID, d.x, d.y = target.uiMapID, target.areaID, target.x, target.y
         end
     end
     d.state = STATE[kind] and STATE[kind]() or target.text or target.objectiveText or ""
@@ -1168,15 +1178,24 @@ end
 function M.ScanNamePlates()
     detach()
     if not wantsPlate() then return false end
+    -- Several copies of the same giver can be on screen; pin the one nearest the player, not simply
+    -- the first nameplate slot the scan happens to find.
+    local bestToken, bestPlate, bestDistance
     for i = 1, MAX_NAMEPLATES do
         local token = "nameplate" .. i
         if tokenIsTarget(token) then
             local plate = plateFor(token)
             if plate then
-                attach(token, plate)
-                return true
+                local distance = _G.UnitDistanceSquared and _G.UnitDistanceSquared(token) or huge
+                if not bestPlate or distance < bestDistance then
+                    bestToken, bestPlate, bestDistance = token, plate, distance
+                end
             end
         end
+    end
+    if bestPlate then
+        attach(bestToken, bestPlate)
+        return true
     end
     return false
 end

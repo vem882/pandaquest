@@ -718,15 +718,29 @@ local function bestGiver(DB, npcIDs, objectIDs)
                 end
             end
         end
-        if not best or score < bestScore then
+        local better = not best or score < bestScore
+        if not better and score == bestScore then
+            -- No player position (or an exact tie): the same DB must always give the same answer.
+            -- NPCs win over objects, then the lower id wins.
+            if kind ~= best.kind then better = kind == "npc"
+            else better = id < best.id end
+        end
+        if better then
             best, bestPoints, bestScore = { kind = kind, id = id }, points, score
         end
     end
 
     -- NPC and object givers compete in one pass: a quest that can be handed in at an object right
     -- next to the player must not route to an NPC across the zone just because NPCs are tried first.
-    for _, id in ipairs(npcIDs or {}) do consider("npc", id) end
-    for _, id in ipairs(objectIDs or {}) do consider("object", id) end
+    -- ipairs over sorted copies: pairs()/DB order must not decide which of several givers is shown.
+    local function sortedIDs(ids)
+        local out = {}
+        for _, id in ipairs(ids or {}) do out[#out + 1] = id end
+        tsort(out)
+        return out
+    end
+    for _, id in ipairs(sortedIDs(npcIDs)) do consider("npc", id) end
+    for _, id in ipairs(sortedIDs(objectIDs)) do consider("object", id) end
     return best, bestPoints
 end
 
