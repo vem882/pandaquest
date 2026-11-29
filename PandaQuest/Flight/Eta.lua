@@ -11,12 +11,14 @@
 --                   every leg was measured;
 --   3. "estimated"  the sum of the legs from the same file, where a leg nobody measured is its path
 --                   length (read from the client's TaxiPath tables on the portal) over the taxi speed;
---   4. "own1"       one flight of this account's own, which is a measurement but not a median;
---   5. "straight"   the straight line between the flight masters (C_TaxiMap positions on the taxi
+--   4. "own-chain"  a chain of three or more nodes the account never flew whole, summed from its
+--                   own medians of every leg (Routes.ChainEstimate);
+--   5. "own1"       one flight of this account's own, which is a measurement but not a median;
+--   6. "straight"   the straight line between the flight masters (C_TaxiMap positions on the taxi
 --                   map, which is a UI map, turned into yards by HereBeDragons) times DETOUR, over the
 --                   taxi speed.
 --
--- Only 1 and 2 are called measured on screen; 3 to 5 say "estimated". Flights.lua may be missing
+-- Only 1, 2 and 4 are called measured on screen; the rest say "estimated". Flights.lua may be missing
 -- (an addon tree from before the portal wrote it) or empty: every lookup below then answers nil and
 -- the next source is tried.
 --
@@ -25,11 +27,12 @@
 -- without the perk, so they are shown as they are. The estimates are the base taxi speed, so they get
 -- this character's factor like the own samples do.
 local _, ns = ...
+local L = ns.L
 
 local M = {}
 ns.FlightEta = M
 
-local type, tonumber, pairs, pcall, concat = type, tonumber, pairs, pcall, table.concat
+local type, tonumber, pairs, pcall, concat, format = type, tonumber, pairs, pcall, table.concat, string.format
 local sqrt = math.sqrt
 
 --- Yards per second when Flights.lua does not say: pandaquest_hub.flightplan.DEFAULT_SPEED.
@@ -167,6 +170,15 @@ function M.Expected(src, dst, hops)
         local minimum = tonumber(Routes.MIN_SAMPLES) or 2
         if own and ownSamples >= minimum then return own, "own", ownSamples end
     end
+    -- A chain of three or more nodes can be answered from the account's own leg medians even when
+    -- the whole route was never flown: Routes.lua sums only the legs it actually measured.
+    if type(hops) == "table" and #hops > 2 and Routes and type(Routes.ChainEstimate) == "function" then
+        local ok, chainSeconds, chainSamples = pcall(Routes.ChainEstimate, hops)
+        local minimum = tonumber(Routes.MIN_SAMPLES) or 2
+        if ok and chainSeconds and (tonumber(chainSamples) or 0) >= minimum then
+            return chainSeconds, "own-chain", chainSamples
+        end
+    end
     local seconds, source, samples = M.FromExport(src, dst, hops)
     if seconds then return seconds, source, samples end
     if own and ownSamples > 0 then return own, "own1", ownSamples end
@@ -175,9 +187,29 @@ function M.Expected(src, dst, hops)
     return nil
 end
 
---- IsMeasured(source) -> true for the two sources that are medians of measured flights.
+--- IsMeasured(source) -> true for the sources that are medians of measured flights. "own-chain"
+-- is a sum of measured legs, so it is a measurement too; an estimate from path length is not.
 function M.IsMeasured(source)
-    return source == "own" or source == "measured"
+    return source == "own" or source == "own-chain" or source == "measured"
+end
+
+--- Confidence(source, samples) -> text|nil, "measured"|"estimate"|nil. The shared answer to
+-- "how much should I trust this number?", used by the bar and the taxi tooltip. The text is short
+-- enough for a tooltip value and names the sample count only where there is one.
+function M.Confidence(source, samples)
+    local count = tonumber(samples) or 0
+    if source == "own" or source == "own-chain" then
+        return format(L["Measured (%d flights)"], count), "measured"
+    elseif source == "measured" then
+        return format(L["All players (%d flights)"], count), "measured"
+    elseif source == "own1" then
+        return L["One flight of mine"], "estimate"
+    elseif source == "estimated" then
+        return L["Estimated from the flight path"], "estimate"
+    elseif source == "straight" then
+        return L["Estimated from the distance"], "estimate"
+    end
+    return nil, nil
 end
 
 --- Count() -> legs, chains in Flights.lua (for /pq status and the tests).

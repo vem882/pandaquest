@@ -34,6 +34,12 @@ local EDGE_MIN_SCALE = 0.65         -- and how much it shrinks (pfQuest's fade_r
 -- Nodes/Professions.lua uses for an emptied vein, so the two layers fade alike.
 local RESPAWN_PENDING_ALPHA = 0.35
 
+-- A target with hundreds of spawns would still fill a zone with pins at the normal 3 % grid.
+-- Beyond this many points the objective layer uses a coarser 8 % grid, which folds a swarm into a
+-- handful of pins while leaving ordinary quests and the community points at their old resolution.
+local DENSE_SPAWN_THRESHOLD = 48
+local DENSE_CLUSTER_GRID = 8
+
 -- The glow of the current target breathes between these two opacities, once per PULSE_PERIOD
 -- seconds (before the player's animation speed). Soft on purpose: it is there to be found by a
 -- glance at the map, not to flash at it.
@@ -87,6 +93,83 @@ end
 local function mapProfile()
     local p = profile()
     return p and p.map
+end
+
+-- The halo is the quiet signal for "your quest needs this"; it is not the breathing glow of the
+-- current target, which pin.glow owns. Both are read from one profile block so the same strength
+-- and pulse length apply to map pins and nameplate marks.
+local HALO_OWNER = "PandaQuestPins:halo"
+local haloPins = {}
+local haloCount = 0
+local haloLevel = 1
+
+local function haloProfile()
+    local p = profile()
+    return (p and p.halo) or (ns.DEFAULTS.profile and ns.DEFAULTS.profile.halo) or {}
+end
+
+--- Pins.GetHaloStrength() -> 0..1.
+function M.GetHaloStrength()
+    local strength = tonumber(haloProfile().strength)
+    if not strength or strength ~= strength then strength = 0.4 end
+    if strength < 0 then strength = 0 end
+    if strength > 1 then strength = 1 end
+    return strength
+end
+
+--- Pins.GetHaloDuration() -> seconds for one breath, 0 for a steady halo.
+function M.GetHaloDuration()
+    local duration = tonumber(haloProfile().duration)
+    if not duration or duration ~= duration or duration < 0 then return 0 end
+    if duration > 10 then duration = 10 end
+    return duration
+end
+
+local function stopHaloPulse()
+    for pin in pairs(haloPins) do
+        if pin.halo then pin.halo:SetAlpha(M.GetHaloStrength()) end
+    end
+    if ns.Motion then ns.Motion.Cancel(HALO_OWNER) end
+    haloLevel = 1
+end
+
+local function haloStep(value)
+    haloLevel = value
+    local strength = M.GetHaloStrength()
+    for pin in pairs(haloPins) do
+        if pin.halo then pin.halo:SetAlpha(strength * value) end
+    end
+end
+
+local function haloPulseAdd(pin)
+    local duration = M.GetHaloDuration()
+    local Motion = ns.Motion
+    if duration <= 0 or not (Motion and Motion.Tween and Motion.IsEnabled()) then return end
+    if haloPins[pin] then return end
+    haloPins[pin] = true
+    haloCount = haloCount + 1
+    if haloCount == 1 then
+        Motion.Tween{ owner = HALO_OWNER, loop = true, duration = duration, from = 0.72, to = 1,
+            ease = "inOutSine", apply = haloStep }
+    else
+        pin.halo:SetAlpha(M.GetHaloStrength() * haloLevel)
+    end
+end
+
+local function haloPulseRemove(pin)
+    if not haloPins[pin] then return end
+    haloPins[pin] = nil
+    haloCount = haloCount - 1
+    if pin.halo then pin.halo:SetAlpha(M.GetHaloStrength()) end
+    if haloCount <= 0 then
+        haloCount = 0
+        if ns.Motion then ns.Motion.Cancel(HALO_OWNER) end
+        haloLevel = 1
+    end
+end
+M.RefreshHalo = function()
+    stopHaloPulse()
+    for pin in pairs(haloPins) do haloPulseRemove(pin) end
 end
 
 local function hbdPins()
@@ -165,7 +248,7 @@ local function acquirePin()
     pin.halo:SetPoint("CENTER", pin, "CENTER", 0, 0)
     pin.halo:SetTexture(ns.Icons and ns.Icons.Get("glow") or nil)
     if pin.halo.SetBlendMode then pin.halo:SetBlendMode("ADD") end
-    pin.halo:SetAlpha(0.35)
+    pin.halo:SetAlpha(M.GetHaloStrength())
     pin.halo:Hide()
     pin.texture = pin:CreateTexture(nil, "OVERLAY")
     pin.texture:SetPoint("CENTER", pin, "CENTER", 0, 0)
@@ -298,6 +381,8 @@ local function releasePin(pin)
     pin.miniRank = nil
     pin.baseSize = nil
     if pin.glow then pin.glow:Hide() end
+    haloPulseRemove(pin)
+    if pin.halo then pin.halo:Hide() end
     if pin.SetAlpha then pin:SetAlpha(1) end
     if pin.EnableMouse then pin:EnableMouse(true) end
     pin:Hide()
@@ -320,23 +405,31 @@ local function applyLook(pin, spec, minimap)
     -- has come back stops being faint without waiting for a fresh frame out of the pool.
     if pin.SetAlpha then pin:SetAlpha((spec and spec.alpha) or 1) end
     -- Kill, loot and gathering objectives carry a soft halo even when they are not the current
-    -- target; a "talk to" NPC or a turn-in keeps the plain pin.
-    local collectible = false
+    -- target; a "talk to" NPC or a turn-in keeps the plain pin. Each has its own colour so the three
+    -- reasons are told apart at a glance, without opening the tooltip.
+    local haloKind
     for _, target in ipairs(spec and spec.targets or {}) do
         if target.kind == "OBJECTIVE" then
-            if target.entityType == "item" or target.entityType == "object"
-                or (target.entityType == "npc" and not target.isTalk) then
-                collectible = true
-                break
+            if target.entityType == "item" then
+                haloKind = "loot"
+            elseif target.entityType == "object" then
+                if not haloKind then haloKind = "loot" end
+            elseif target.entityType == "npc" and not target.isTalk and not haloKind then
+                haloKind = "kill"
             end
         end
     end
+    if not haloKind and spec and spec.layer == "profession" then haloKind = "gather" end
     if pin.halo then
-        if collectible then
+        if haloKind then
             local size = (pin.baseSize or 16) * 1.7
             pin.halo:SetSize(size, size)
+            if Icons and Icons.HaloColor then pin.halo:SetVertexColor(Icons.HaloColor(haloKind)) end
+            pin.halo:SetAlpha(M.GetHaloStrength() * haloLevel)
             pin.halo:Show()
+            haloPulseAdd(pin)
         else
+            haloPulseRemove(pin)
             pin.halo:Hide()
         end
     end
@@ -390,13 +483,15 @@ local function coordKey(uiMapID, x, y, cluster)
     return format("%d:%.1f:%.1f", uiMapID, x, y)
 end
 
-local function addSpawn(byKey, target, layer, uiMapID, x, y, cluster)
+local function addSpawn(byKey, target, layer, uiMapID, x, y, cluster, grid)
     if type(uiMapID) ~= "number" or type(x) ~= "number" or type(y) ~= "number" then return end
     if x < 0 or x > 100 or y < 0 or y > 100 then return end
     local key
     if cluster and layer == "objective" then
-        -- Group nearby spawns separately from quest givers and turn-ins.
-        key = format("objective:%d:%d:%d", uiMapID, floor(x / 3 + 0.5), floor(y / 3 + 0.5))
+        -- Group nearby spawns separately from quest givers and turn-ins; a very long list asks for
+        -- a coarser grid, so a hundred-spawn mob does not crowd out every other quest in the zone.
+        local box = grid or 3
+        key = format("objective:%d:%d:%d", uiMapID, floor(x / box + 0.5), floor(y / box + 0.5))
     else
         key = coordKey(uiMapID, x, y, cluster)
     end
@@ -428,15 +523,21 @@ local function buildSpecs()
     if type(list) ~= "table" then return 0 end
     local map = mapProfile()
     local cluster = not map or map.clusterSpawns ~= false
+    -- "Current objective only" is a view, not a change to the route: the router still sees every
+    -- target, only the map is narrowed to the one pin set the arrow is pointing at. With no current
+    -- target nothing is narrowed, so the map does not go blank just because the arrow is idle.
+    local onlyCurrent = (map and map.currentObjectiveOnly and currentKey) or nil
     for i = 1, #list do
         local target = list[i]
         local layer = target and (KIND_LAYER[target.kind] or "objective")
-        if target and M.IsLayerVisible(layer) and not isHidden(target.questID) then
+        if target and M.IsLayerVisible(layer) and not isHidden(target.questID)
+            and (not onlyCurrent or target.key == onlyCurrent) then
             local spawns = target.spawns
             if type(spawns) == "table" and #spawns > 0 then
+                local grid = (#spawns > DENSE_SPAWN_THRESHOLD) and DENSE_CLUSTER_GRID or nil
                 for j = 1, #spawns do
                     local spawn = spawns[j]
-                    addSpawn(byKey, target, layer, uiMapFor(target, spawn), spawn.x, spawn.y, cluster)
+                    addSpawn(byKey, target, layer, uiMapFor(target, spawn), spawn.x, spawn.y, cluster, grid)
                 end
             else
                 addSpawn(byKey, target, layer, target.uiMapID, target.x, target.y, cluster)
@@ -445,7 +546,7 @@ local function buildSpecs()
     end
     -- Community points describe the quest objective, not a particular NPC spawn.
     local community = ns.Community
-    if community and community.GetHotspots and M.IsLayerVisible("objective") then
+    if not onlyCurrent and community and community.GetHotspots and M.IsLayerVisible("objective") then
         local seen = {}
         for _, target in ipairs(list) do
             local questID, objective = target.questID, target.objectiveIndex
@@ -478,7 +579,7 @@ local function buildSpecs()
     -- chests, rares). It is added last so the quest pins have already claimed their slots, and it
     -- does its own filtering - Pins only places what it is handed.
     local Professions = ns.Professions
-    if Professions and Professions.BuildSpecs and M.IsLayerVisible("profession") then
+    if not onlyCurrent and Professions and Professions.BuildSpecs and M.IsLayerVisible("profession") then
         local ok, err = pcall(Professions.BuildSpecs, specs, byKey, MAX_PINS)
         if not ok then Log.Debug("Pins", "profession specs failed: %s", tostring(err)) end
     end
@@ -1022,6 +1123,8 @@ function M.SetCurrent(target)
     currentKey = key
     for pin in pairs(activeWorld) do applyHighlight(pin) end
     for pin in pairs(activeMinimap) do applyHighlight(pin) end
+    local map = mapProfile()
+    if map and map.currentObjectiveOnly then requestRedraw() end
 end
 
 --- Pins.ShowTarget(target): opens the world map on the target's zone (Arrow's "Show on map").
@@ -1132,6 +1235,8 @@ M.DEFAULT_MINIMAP_FADE = DEFAULT_MINIMAP_FADE
 M.MINIMAP_TICK = MINIMAP_TICK
 M.PINS_PER_FRAME = PINS_PER_FRAME
 M.MAX_PINS = MAX_PINS
+M.DENSE_SPAWN_THRESHOLD = DENSE_SPAWN_THRESHOLD
+M.DENSE_CLUSTER_GRID = DENSE_CLUSTER_GRID
 
 ---------------------------------------------------------------------------
 -- Tooltip
@@ -1309,7 +1414,15 @@ function M.OnEnable()
     M:RegisterMessage("PQ_CURRENT_TARGET_CHANGED", function(_, target) M.SetCurrent(target) end)
     -- The glow breathes only while Animations are on; the switch has to reach pins already lit.
     M:RegisterMessage("PQ_SETTING_CHANGED", function(_, path)
-        if path == "motion.enabled" then M.RefreshPulse() end
+        if path == "motion.enabled" then
+            M.RefreshPulse()
+            M.RefreshHalo()
+        elseif path == "halo.strength" or path == "halo.duration" then
+            M.RefreshHalo()
+            requestRedraw()
+        elseif path == "map.currentObjectiveOnly" then
+            requestRedraw()
+        end
     end)
     -- Ns.Respawn announces a death and a return once, from the event that noticed it,
     -- and this is what turns that into a fade appearing and going away again. It goes through the

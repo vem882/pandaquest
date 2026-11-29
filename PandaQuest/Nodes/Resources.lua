@@ -131,3 +131,35 @@ ns.GatheringResources = {
 [221544]={kind="herb",name="Silkweed",item=72235,icon=612962},
 [221547]={kind="herb",name="Fool's Cap",item=79011,icon=615602},
 }
+
+-- Respawn seconds for rare and chest nodes, taken from the profession dictionary when it carries
+-- them. A mine or a herb has a gathering skill to decide when it is ready; a chest or a rare has
+-- nothing but its timer, so keeping that one number here is what lets a pin and a tooltip answer
+-- "when is it back?" instead of leaving the line out. Nothing is invented: an id with no recorded
+-- seconds is simply absent, and the caller then says nothing.
+local RESOURCES = ns.GatheringResources
+RESOURCES.respawn = RESOURCES.respawn or {}
+local respawnLoaded = false
+
+local function loadRespawn()
+    if respawnLoaded then return end
+    local Data = ns.Data
+    local nodes = Data and Data.professionNodes
+    if type(nodes) ~= "table" then return end
+    respawnLoaded = true
+    for id, node in pairs(nodes) do
+        if type(node) == "table" and (node.kind == "chest" or node.kind == "rare")
+            and type(node.respawn) == "number" and node.respawn > 0 then
+            RESOURCES.respawn[id] = node.respawn
+        end
+    end
+end
+RESOURCES.LoadRespawn = loadRespawn
+
+--- Resources.RespawnFor(id) -> seconds|nil for a chest or rare whose dictionary entry says when
+-- it comes back. nil means unknown, not zero.
+function RESOURCES.RespawnFor(id)
+    loadRespawn()
+    local seconds = RESOURCES.respawn[tonumber(id) or 0]
+    return (type(seconds) == "number" and seconds > 0) and seconds or nil
+end
