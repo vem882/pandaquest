@@ -4,7 +4,7 @@ All notable changes to PandaQuest are documented here.
 
 Older data syncs: see each version's GitHub release notes and https://pd.zroot.it/changelog
 
-## [0.2.899] - 2026-11-30
+## [0.2.901] - 2026-11-30
 
 - quest - each NPC is claimed once, so kill-credit and loot name collisions pick the right one
 - quest - talk-to targets need the talk icon or a talk verb, not just a missing counter

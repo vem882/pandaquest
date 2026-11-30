@@ -1104,6 +1104,9 @@ T["All players (%d flights)"] = "Kaikki pelaajat (%d lentoa)"
 T["One flight of mine"] = "Yksi oma lento"
 T["Estimated from the flight path"] = "Arvioitu lentoreitin perusteella"
 T["Estimated from the distance"] = "Arvioitu etäisyyden perusteella"
+T["Spell out measurement confidence"] = "Näytä mittauksen luotettavuus"
+T["Adds a second tooltip line saying whether the time was measured or estimated, and labels a measured arrival clock."] =
+    "Lisää toinen vinkkirivi, joka kertoo onko aika mitattu vai arvioitu, ja merkitsee mitatun saapumisajan."
 
 ns.LOCALE_TABLES = ns.LOCALE_TABLES or {}
 ns.LOCALE_TABLES.fiFI = T

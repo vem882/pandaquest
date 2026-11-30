@@ -806,3 +806,5 @@ L["All players (%d flights)"] = true
 L["One flight of mine"] = true
 L["Estimated from the flight path"] = true
 L["Estimated from the distance"] = true
+L["Spell out measurement confidence"] = true
+L["Adds a second tooltip line saying whether the time was measured or estimated, and labels a measured arrival clock."] = true

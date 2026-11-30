@@ -138,7 +138,9 @@ local function appendLine(button)
     GameTooltip:AddDoubleLine(label, value,
         COLOR_LABEL[1], COLOR_LABEL[2], COLOR_LABEL[3],
         COLOR_ESTIMATE[1], COLOR_ESTIMATE[2], COLOR_ESTIMATE[3])
-    local confidence = M.ConfidenceFor(button:GetID())
+    -- The time line itself already names its sample count and marks an estimate with a tilde.
+    -- Spelling the confidence out is opt-in, so the tooltip keeps its compact two-line shape.
+    local confidence = settings().confidence and M.ConfidenceFor(button:GetID()) or nil
     if confidence then
         GameTooltip:AddLine(confidence, COLOR_ESTIMATE[1], COLOR_ESTIMATE[2], COLOR_ESTIMATE[3], true)
     end
