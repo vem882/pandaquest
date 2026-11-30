@@ -18,6 +18,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          # check.py numbers the release from the commit count; a shallow clone makes that number wrong.
+          fetch-depth: 0
 
       - uses: actions/setup-python@v7
         with:
