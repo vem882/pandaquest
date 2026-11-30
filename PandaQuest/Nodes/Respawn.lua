@@ -325,6 +325,16 @@ local function staticEstimate(kind, id)
     return seconds
 end
 
+-- A chest or a rare can carry its own respawn seconds on the profession dictionary entry rather
+-- than in the general respawn table (Nodes/Resources.lua copies those here). Ask it only after the
+-- general table, so the two sources agree when both have an answer.
+local function rareOrChestEstimate(id)
+    local Resources = ns.GatheringResources
+    if not (Resources and type(Resources.RespawnFor) == "function") then return nil end
+    local ok, seconds = pcall(Resources.RespawnFor, id)
+    return (ok and type(seconds) == "number" and seconds > 0) and seconds or nil
+end
+
 --- Respawn.Get(kind, id) -> seconds|nil, source, sampleCount|nil
 -- source is "static", "community" or "observed". nil means we do not know, and the tooltip then
 -- leaves the tooltip line out entirely rather than printing a question mark or a zero.
@@ -343,7 +353,7 @@ function M.Get(kind, id)
 
     -- A single own observation still beats having nothing at all, but only after the seed: the
     -- seed is somebody's measured median, one observation is one sample.
-    local staticSeconds = staticEstimate(kind, id)
+    local staticSeconds = staticEstimate(kind, id) or rareOrChestEstimate(id)
     if staticSeconds then
         return staticSeconds, "static", nil
     end

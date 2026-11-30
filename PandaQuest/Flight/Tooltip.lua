@@ -106,6 +106,24 @@ function M.LineFor(slotIndex)
     return L["Flight time:"], value
 end
 
+--- ConfidenceFor(slotIndex) -> text|nil for the destination on the open taxi map. The second line
+-- of the tooltip says how much the number can be trusted, which a bare "~" cannot: a median of
+-- flights, a median of the account's measured legs, or an estimate from a path's length.
+function M.ConfidenceFor(slotIndex)
+    local Routes = ns.FlightRoutes
+    local Eta = ns.FlightEta
+    if not (Routes and Eta and type(Eta.Expected) == "function" and type(Eta.Confidence) == "function") then
+        return nil
+    end
+    local slot = tonumber(slotIndex)
+    if type(TaxiNodeGetType) ~= "function" or TaxiNodeGetType(slot) ~= "REACHABLE" then return nil end
+    local entry, source = Routes.GetCaptured(slot), Routes.GetCurrentNodeID()
+    if not (entry and source) then return nil end
+    local ok, _, from, samples = pcall(Eta.Expected, source, entry.nodeID, entry.nodeHops)
+    if not ok then return nil end
+    return (Eta.Confidence(from, samples))
+end
+
 local function appendLine(button)
     if settings().tooltipETA == false then return end
     if not (GameTooltip and GameTooltip.AddDoubleLine) then return end
@@ -120,6 +138,10 @@ local function appendLine(button)
     GameTooltip:AddDoubleLine(label, value,
         COLOR_LABEL[1], COLOR_LABEL[2], COLOR_LABEL[3],
         COLOR_ESTIMATE[1], COLOR_ESTIMATE[2], COLOR_ESTIMATE[3])
+    local confidence = M.ConfidenceFor(button:GetID())
+    if confidence then
+        GameTooltip:AddLine(confidence, COLOR_ESTIMATE[1], COLOR_ESTIMATE[2], COLOR_ESTIMATE[3], true)
+    end
     -- Blizzard's own function ends on this call for the same reason: the frame has to be told to
     -- measure itself again now that it is a line taller.
     GameTooltip:Show()

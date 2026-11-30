@@ -737,6 +737,19 @@ local function buildTable()
                     showRaid = toggle(24, L["Show raid quests"], nil, "map.showRaid"),
                     showPvP = toggle(25, L["Show PvP quests"], nil, "map.showPvP"),
                     showPetBattle = toggle(26, L["Show pet battle quests"], nil, "map.showPetBattle"),
+                    currentObjectiveOnly = toggle(27, L["Show only the current objective"],
+                        L["With the arrow pointing at an objective, only that objective's pins are drawn."],
+                        "map.currentObjectiveOnly"),
+                },
+            },
+            halo = {
+                type = "group", order = 4.5, name = L["Objective halos"], args = {
+                    info = { type = "description", order = 0,
+                        name = L["Kill, loot and gathering targets carry a soft halo. The colour says which is which."] },
+                    strength = range(1, L["Halo strength"],
+                        L["How bright the halo is. 0 turns it off."], "halo.strength", 0, 1, 0.05),
+                    duration = range(2, L["Halo pulse"],
+                        L["Seconds for one gentle breath. 0 keeps the halo steady."], "halo.duration", 0, 8, 0.25),
                 },
             },
             professions = {

@@ -7,7 +7,9 @@
 -- is not finished yet, matched to the database's objectives by Quest/Objectives.lua's own rules
 -- (BuildDescriptors / SelectDescriptors -- the same match the arrow uses):
 --   * a kill objective ("Dappled Moth slain: 3/8"): its creature, or every NPC of its kill-credit
---     group. A "monster" objective without a counter is a talk-to, not a kill, and is left out;
+--     group. An uncounted "monster" objective is a talk-to only when the database tagged its
+--     creature as one or its text asks the player to speak; a kill whose name failed to parse is
+--     still a kill;
 --   * a loot objective ("Moth Wing: 2/6"): the NPCs the database says drop the item, at most
 --     MAX_DROPPERS of them.
 -- An objective that finishes takes its NPCs off at the next quest log change; a quest that becomes
@@ -59,10 +61,12 @@ local wipe = wipe or table.wipe
 
 ns.DEFAULTS.profile.questMobs = ns.DEFAULTS.profile.questMobs or {
     icon = "slay",      -- the kill mark: "quest" | "swords" | "slay"
-    glow = true,        -- a soft halo around kill and loot marks
+    glow = true,        -- a soft halo around kill and loot marks (strength/duration are shared)
     tint = false,       -- a gold wash over the nameplate's health bar
     tooltip = true,     -- "Quest: <title> (3/8)" on the unit tooltip
     size = 1,
+    bigIcons = false,   -- a larger mark, for players who cannot read a 20 px icon
+    colorBlind = false, -- add a letter to each role mark, not just a colour and a picture
     talk = true,        -- the NPC a talk-to objective names
     turnin = true,      -- the NPC a quest in the log is turned in to
     available = true,   -- quest givers with a quest the player can pick up now
@@ -91,9 +95,17 @@ M.ROLE_ICONS = {
     available = { texture = "Interface\\AddOns\\PandaQuest\\Textures\\pin_available.tga" },
 }
 -- Which mark a plate shows when one NPC has several roles: what the player can do right now first.
-M.ROLE_PRIORITY = { done = 1, talk = 2, kill = 3, available = 4, turnin = 5 }
--- The profile switch of each role; "kill" is the module's own switch.
+-- "loot" is a drop source rather than the creature named by a kill objective, and gets its own
+-- halo colour; it shares the module's kill switch rather than adding a second toggle.
+M.ROLE_PRIORITY = { done = 1, talk = 2, kill = 3, loot = 3.5, available = 4, turnin = 5 }
+-- The profile switch of each role; "kill" and "loot" are the module's own switch.
 local ROLE_SETTING = { talk = "talk", done = "turnin", turnin = "turnin", available = "available" }
+-- A letter for each role, drawn under the mark when colour-blind marks are on. The colour and the
+-- picture are still there: the letter is a third, independent cue.
+local ROLE_LETTER = { done = "D", talk = "T", kill = "K", loot = "L", available = "A", turnin = "?" }
+-- The same two colours Map/Icons.lua uses on the pins: red for a kill, gold for loot. They differ
+-- in brightness as well as hue, so they remain told apart by a player with a red/green deficiency.
+local ROLE_HALO = { kill = { 1.00, 0.38, 0.30 }, loot = { 1.00, 0.82, 0.20 } }
 
 M.stats = { rebuilds = 0, shown = 0 }   -- read by the tests
 
@@ -106,6 +118,83 @@ local pool = {}         -- icon frames not in use
 local function profile()
     local p = ns.PQ and ns.PQ.db and ns.PQ.db.profile
     return (p and p.questMobs) or ns.DEFAULTS.profile.questMobs
+end
+
+-- The map pins and these marks share one halo setting (Core/Const.lua). One tween drives every
+-- lit halo on screen, so a crowded zone still costs one animation record, not one per plate.
+local HALO_OWNER = "PandaQuestMobs:halo"
+local haloIcons = {}
+local haloCount = 0
+local haloLevel = 1
+
+local function haloProfile()
+    local p = ns.PQ and ns.PQ.db and ns.PQ.db.profile
+    return (p and p.halo) or (ns.DEFAULTS.profile and ns.DEFAULTS.profile.halo) or {}
+end
+
+local function haloStrength()
+    local v = tonumber(haloProfile().strength)
+    if not v or v ~= v then v = 0.4 end
+    if v < 0 then v = 0 elseif v > 1 then v = 1 end
+    return v
+end
+
+local function haloDuration()
+    local v = tonumber(haloProfile().duration)
+    if not v or v ~= v or v < 0 then return 0 end
+    if v > 10 then v = 10 end
+    return v
+end
+
+local function stopHaloPulse()
+    for icon in pairs(haloIcons) do
+        if icon.glow then icon.glow:SetAlpha(haloStrength()) end
+    end
+    if ns.Motion then ns.Motion.Cancel(HALO_OWNER) end
+    haloLevel = 1
+end
+
+local function haloStep(value)
+    haloLevel = value
+    local strength = haloStrength()
+    for icon in pairs(haloIcons) do
+        if icon.glow then icon.glow:SetAlpha(strength * value) end
+    end
+end
+
+local function haloPulseAdd(icon)
+    local duration = haloDuration()
+    local Motion = ns.Motion
+    if duration <= 0 or not (Motion and Motion.Tween and Motion.IsEnabled()) then return end
+    if haloIcons[icon] then return end
+    haloIcons[icon] = true
+    haloCount = haloCount + 1
+    if haloCount == 1 then
+        Motion.Tween{ owner = HALO_OWNER, loop = true, duration = duration, from = 0.72, to = 1,
+            ease = "inOutSine", apply = haloStep }
+    else
+        icon.glow:SetAlpha(haloStrength() * haloLevel)
+    end
+end
+
+local function haloPulseRemove(icon)
+    if not haloIcons[icon] then return end
+    haloIcons[icon] = nil
+    haloCount = haloCount - 1
+    if icon.glow then icon.glow:SetAlpha(haloStrength()) end
+    if haloCount <= 0 then
+        haloCount = 0
+        if ns.Motion then ns.Motion.Cancel(HALO_OWNER) end
+        haloLevel = 1
+    end
+end
+
+--- RefreshHalo(): re-read the shared halo option; a changed duration or strength reaches the
+-- marks already on screen without waiting for the next rebuild.
+function M.RefreshHalo()
+    stopHaloPulse()
+    for icon in pairs(haloIcons) do haloPulseRemove(icon) end
+    M.Redraw()
 end
 
 local function running()
@@ -159,10 +248,15 @@ function M.Wanted(objective)
     return objective.type == "monster" or objective.type == "item"
 end
 
---- IsTalk(objective) -> true for a "monster" objective that is a conversation, not a kill: no
--- counter on its line ("Speak to Mishi").
+--- IsTalk(objective) -> true for a "monster" objective that is a conversation, not a kill. The
+-- arrow's rule is the one answer here too: the database's talk icon, or a talk verb in the line.
 function M.IsTalk(objective)
-    return type(objective) == "table" and objective.type == "monster" and objective.name == nil
+    if type(objective) ~= "table" or objective.type ~= "monster" then return false end
+    local Objectives = ns.Objectives
+    if Objectives and type(Objectives.IsTalkObjective) == "function" then
+        return Objectives.IsTalkObjective(objective) and true or false
+    end
+    return objective.name == nil
 end
 
 -- The quest's creatures as descriptors, with the database's icon kept (Objectives.BuildDescriptors
@@ -246,13 +340,10 @@ function M.MatchCreatures(DB, quest, objectives)
         if #candidates == 0 and #fallback == 1 then candidates = fallback end
         taken[kind] = taken[kind] + 1
         local pick = candidates[taken[kind]]
-        local found = {}
-        if pick then
-            found[1] = descs[pick]
-        elseif #candidates == 1 then
-            found[1] = descs[candidates[1]]
-        end
-        out[i] = found
+        -- Claim the fallback pick as well. Without this, a second pending objective with no fresh
+        -- candidate fell through to the old `candidates[1]` branch and marked the SAME NPC again.
+        if pick then claimed[pick] = true end
+        out[i] = pick and { descs[pick] } or {}
     end
     return out
 end
@@ -283,6 +374,9 @@ function M.Rebuild()
                 local creatures = M.MatchCreatures(DB, quest, objectives)
                 local byType
                 local ordinals = {}
+                -- Objectives.lua's selector takes claims for the same reason MatchCreatures does:
+                -- a loot and a kill-credit descriptor sharing a name must not both be marked.
+                local claimed = {}
                 for i, objective in ipairs(objectives) do
                     -- Finished objectives still take their positional slot (Objectives.BuildForQuest).
                     local ordinal = (ordinals[objective.type] or 0) + 1
@@ -295,8 +389,10 @@ function M.Rebuild()
                             end
                         else
                             byType = byType or Objectives.BuildDescriptors(DB, quest)
-                            for _, desc in ipairs(Objectives.SelectDescriptors(DB, objective, ordinal, byType, {})) do
-                                addDescriptor(DB, desc, questID, entry, objective, "kill")
+                            for _, desc in ipairs(Objectives.SelectDescriptors(DB, objective, ordinal, byType, {}, claimed)) do
+                                -- A loot objective marks the NPCs that drop the item; their halo is
+                                -- gold, not the kill red, even though the same switch covers both.
+                                addDescriptor(DB, desc, questID, entry, objective, "loot")
                             end
                         end
                     end
@@ -390,7 +486,14 @@ local function applyIcon(icon, role)
     if not done then icon.texture:SetTexture(choice.texture or choice.fallback) end
     icon.texture:SetTexCoord(0, 1, 0, 1)
     local size = ICON_SIZE * (tonumber(profile().size) or 1)
+    if profile().bigIcons then size = size * 1.3 end
     icon:SetSize(size, size)
+    -- A letter under the mark is a third cue next to its picture and its colour. It is created
+    -- once per pooled icon and simply hidden when the option is off.
+    if icon.mark then
+        icon.mark:SetText(profile().colorBlind and ROLE_LETTER[icon.role or "kill"] or "")
+        icon.mark:Show()
+    end
 end
 
 local function acquire(plate, role)
@@ -402,7 +505,10 @@ local function acquire(plate, role)
         icon.glow = icon:CreateTexture(nil, "BACKGROUND")
         icon.glow:SetTexture("Interface\\AddOns\\PandaQuest\\Textures\\arrow_glow")
         if icon.glow.SetBlendMode then icon.glow:SetBlendMode("ADD") end
-        icon.glow:SetAlpha(0.55)
+        icon.glow:SetAlpha(haloStrength())
+        icon.mark = icon:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        icon.mark:SetPoint("TOP", icon, "BOTTOM", 0, -1)
+        icon.mark:SetHeight(10)
         icon.tint = icon:CreateTexture(nil, "OVERLAY")
         icon.tint:SetColorTexture(1, 0.82, 0.2, 0.35)
         if icon.tint.SetBlendMode then icon.tint:SetBlendMode("ADD") end
@@ -412,14 +518,24 @@ local function acquire(plate, role)
     icon:ClearAllPoints()
     icon:SetPoint("BOTTOM", plate, "TOP", 0, -2)
     icon:SetFrameLevel((plate.GetFrameLevel and plate:GetFrameLevel() or 0) + 10)
-    applyIcon(icon, role)
     icon.role = role
-    -- The halo sits behind the mark so kill and loot targets read at a glance; it is one static
-    -- ADD-blend texture, not a per-frame animation, and follows the icon's size on every acquire.
+    applyIcon(icon, role)
+    -- The halo sits behind the mark so kill and loot targets read at a glance. Its colour names
+    -- the reason, its strength and optional pulse come from one setting shared with the map pins.
     icon.glow:ClearAllPoints()
     icon.glow:SetPoint("CENTER", icon, "CENTER", 0, 0)
     icon.glow:SetSize((icon:GetWidth() or ICON_SIZE) * 2.2, (icon:GetHeight() or ICON_SIZE) * 2.2)
-    if role == "kill" and profile().glow ~= false then icon.glow:Show() else icon.glow:Hide() end
+    local color = ROLE_HALO[role]
+    if color then icon.glow:SetVertexColor(color[1], color[2], color[3]) end
+    local lit = (role == "kill" or role == "loot") and profile().glow ~= false
+    if lit then
+        icon.glow:SetAlpha(haloStrength() * haloLevel)
+        icon.glow:Show()
+        haloPulseAdd(icon)
+    else
+        haloPulseRemove(icon)
+        icon.glow:Hide()
+    end
     -- The tint lies over Blizzard's health bar only when that bar is the one on screen; a nameplate
     -- addon that hides it gets the icon alone.
     icon.tint:Hide()
@@ -438,6 +554,7 @@ local function release(token)
     local icon = active[token]
     if not icon then return end
     active[token] = nil
+    haloPulseRemove(icon)
     icon:Hide()
     icon:ClearAllPoints()
     icon:SetParent(UIParent)
@@ -532,6 +649,8 @@ function M.TooltipLines(npcID)
                 out[#out + 1] = format(L["Turn in: %s"], item.title)
             elseif item.role == "talk" then
                 out[#out + 1] = format(L["Quest: %s (talk to)"], item.title)
+            elseif item.role == "loot" then
+                out[#out + 1] = format(L["Loot for: %s"], item.title)
             elseif (item.need or 0) > 0 then
                 out[#out + 1] = format(L["Quest: %s (%d/%d)"], item.title, item.have or 0, item.need)
             else
@@ -612,6 +731,14 @@ function M.BuildOptions()
                 desc = L["A soft halo around the mark on NPCs and objects your quests need you to kill or loot."],
                 disabled = off, get = function() return profile().glow ~= false end,
                 set = function(_, value) set("glow", value and true or false) end },
+            bigIcons = { type = "toggle", order = 9.2, width = "full", name = L["Larger quest marks"],
+                desc = L["Draw the marks on nameplates 30 percent larger."],
+                disabled = off, get = function() return profile().bigIcons and true or false end,
+                set = function(_, value) set("bigIcons", value and true or false) end },
+            colorBlind = { type = "toggle", order = 9.4, width = "full", name = L["Mark role with a letter too"],
+                desc = L["Adds K, L, T, A or ? under a mark so its role does not depend on colour alone."],
+                disabled = off, get = function() return profile().colorBlind and true or false end,
+                set = function(_, value) set("colorBlind", value and true or false) end },
             tint = { type = "toggle", order = 4, width = "full", name = L["Tint the health bar"],
                 desc = L["A gold wash over the nameplate's health bar, with Blizzard's own nameplates."],
                 disabled = off, get = function() return profile().tint and true or false end,
@@ -667,7 +794,7 @@ function M.OnDataReady()
 end
 
 function M.OnProfileChanged()
-    M.Redraw()
+    M.RefreshHalo()
 end
 
 -- Switched off: the events and the bucket are gone (AceEvent/AceBucket); the icons go too.

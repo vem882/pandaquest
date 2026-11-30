@@ -115,7 +115,7 @@ local Util, Log, Compat = ns.Util, ns.Log, ns.Compat
 
 local type, tonumber, tostring, pairs, ipairs, pcall, format = type, tonumber, tostring, pairs, ipairs, pcall,
     string.format
-local floor, sort, tremove, wipe = math.floor, table.sort, table.remove, (wipe or table.wipe)
+local floor, huge, sort, tremove, wipe = math.floor, math.huge, table.sort, table.remove, (wipe or table.wipe)
 
 ---------------------------------------------------------------------------
 -- Bounds
@@ -451,6 +451,32 @@ function M.GetEstimate(srcNodeID, dstNodeID)
     -- Multiplied back on the way out: the store holds the time without the perk, and what a caller
     -- wants is the time THIS character will actually spend in the air.
     return medianOf(scratch, kept) * M.SpeedFactor(), kept
+end
+
+--- ChainEstimate(hops) -> seconds|nil, samples|nil.
+-- A multi-hop flight the account has never flown end to end can still be answered from what it
+-- flew on the individual legs. The chain the taxi map cached is the only source of the hops: an
+-- invented chain would sum the wrong legs. Returns nil unless EVERY leg has a median, and reports
+-- the smallest sample count so a caller can apply the same MIN_SAMPLES rule it uses for a whole
+-- route. Own samples are stored without Ride Like the Wind and GetEstimate multiplies them back.
+function M.ChainEstimate(hops)
+    if type(hops) ~= "table" or #hops < 3 then return nil end
+    local total, fewest = 0, huge
+    for i = 1, #hops - 1 do
+        local seconds, samples = M.GetEstimate(hops[i], hops[i + 1])
+        if not seconds then return nil end
+        total = total + seconds
+        samples = tonumber(samples) or 0
+        if samples < fewest then fewest = samples end
+    end
+    return total, fewest
+end
+
+--- GetHops(slotIndex) -> { nodeID, ... }|nil for a destination cached while the taxi map was open.
+-- The chain, when the client gave one, is what makes a measured route or a summed chain possible.
+function M.GetHops(slotIndex)
+    local entry = captured[tonumber(slotIndex) or 0]
+    return entry and entry.nodeHops or nil
 end
 
 --- Record(srcNodeID, dstNodeID, seconds) -> samples|nil. Public so a test can put a measurement in

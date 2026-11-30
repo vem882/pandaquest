@@ -1,0 +1,39 @@
+name: Addon Lua checks
+
+# Local checks only: no publishing, no API calls. The release checks and the two Lua checks live in
+# the sibling wowaddons checkout, which a standalone clone of this repository does not have. When it
+# is there (the developer's own tree, or a runner that checks it out beside this one) use its real
+# Lua 5.1 parser and luacheck; otherwise say so and let the repository checks stand on their own.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  addon-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Package and metadata checks
+        run: python3 .github/release/check.py
+
+      - name: Lua syntax check and luacheck (sibling wowaddons tools when available)
+        run: |
+          set -e
+          TOOLS="../wowaddons/tools"
+          if [ ! -f "$TOOLS/syntax_check.py" ] || [ ! -f "$TOOLS/luacheck_runner.py" ]; then
+            echo "::notice::No sibling wowaddons checkout; Lua syntax check and luacheck skipped."
+            exit 0
+          fi
+          python3 -m pip install --quiet lupa
+          python3 "$TOOLS/syntax_check.py" "$GITHUB_WORKSPACE/PandaQuest"
+          python3 "$TOOLS/luacheck_runner.py" --config ../wowaddons/.luacheckrc "$GITHUB_WORKSPACE/PandaQuest"

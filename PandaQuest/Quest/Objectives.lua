@@ -17,7 +17,7 @@ ns.Objectives = M
 local Const, Log = ns.Const, ns.Log
 
 local type, pairs, ipairs, pcall = type, pairs, ipairs, pcall
-local format, lower = string.format, string.lower
+local format, lower, find = string.format, string.lower, string.find
 local ceil, huge = math.ceil, math.huge
 local tsort = table.sort
 
@@ -27,6 +27,13 @@ local MAX_SPAWNS = 60                   -- The pin list is thinned to 60 points
 local MAX_ITEM_SOURCES = 12             -- one target per drop source, but not for a 200-mob item
 local MAX_TARGETS_PER_QUEST = 24
 local OTHER_CONTINENT_PENALTY = 500000  -- a target on another continent always sorts after a local one
+local TALK_ICON = 5                     -- Questie's ICON_TYPE_TALK, on the database's creature rows
+
+-- A "monster" line without a parsed name used to be called a conversation unconditionally, which
+-- turned a kill whose name failed to parse into a "Talk to" target. These cues are the positive
+-- evidence we have when the database did not tag the creature with its talk icon.
+local TALK_CUES = { "speak to", "speak with", "talk to", "talk with", "converse with",
+                    "puhu ", "puhuttele", "keskustele", "sprich", "parle", "habla" }
 
 local PRIORITY = Const.TARGET_PRIORITY or
     { OBJECTIVE = 10, ITEMUSE = 10, EXPLORE = 10, TURNIN = 5, PICKUP = 30, CUSTOM = 10 }
@@ -333,13 +340,17 @@ local function buildDescriptors(DB, quest)
     local objectives = quest.objectives
     if type(objectives) == "table" then
         for _, c in ipairs(objectives.creatures or {}) do
-            if c.id then byType.monster[#byType.monster + 1] = { kind = "npc", id = c.id, text = c.text } end
+            -- The icon is kept: it is the database's own word for a talk-to creature, and beats
+            -- guessing from the shape of the quest-log line (see IsTalkObjective).
+            if c.id then byType.monster[#byType.monster + 1] =
+                { kind = "npc", id = c.id, text = c.text, icon = c.icon } end
         end
         for _, credit in ipairs(objectives.killCredits or {}) do
             local ids = credit.ids
             if type(ids) == "table" and ids[1] then
                 byType.monster[#byType.monster + 1] =
-                    { kind = "killcredit", id = credit.baseId or ids[1], ids = ids, text = credit.text }
+                    { kind = "killcredit", id = credit.baseId or ids[1], ids = ids, text = credit.text,
+                      icon = credit.icon }
             end
         end
         for _, o in ipairs(objectives.objects or {}) do
@@ -381,9 +392,44 @@ local function buildDescriptors(DB, quest)
     return byType
 end
 
+--- IsTalkObjective(objective[, desc]) -> bool. The database's talk icon is the reliable answer;
+-- without one, a conversation has to say so in its own text. A parsed name with a counter is a
+-- kill or a loot objective and is never a conversation, however the text reads.
+function M.IsTalkObjective(objective, desc)
+    if type(objective) ~= "table" then return false end
+    if desc and tonumber(desc.icon) == TALK_ICON then return true end
+    if objective.name then return false end
+    local text = objective.text
+    if type(text) ~= "string" then return false end
+    text = lower(text)
+    for _, cue in ipairs(TALK_CUES) do
+        if find(text, cue, 1, true) then return true end
+    end
+    return false
+end
+
+-- Claim bookkeeping shared by the arrow and the nameplates. A kill-credit group and a plain NPC
+-- can carry the same name, and two objectives can both parse that name; without claims both
+-- objectives point at both NPCs. `claimed` is created once per quest, so the first objective that
+-- can name a descriptor owns it and later ones have to find a different one.
+local function descKey(desc)
+    return desc.kind .. ":" .. tostring(desc.id)
+end
+
+local function claimedBy(claimed, desc)
+    return claimed and claimed[descKey(desc)] and true or false
+end
+
+local function claimDesc(claimed, desc)
+    if claimed then claimed[descKey(desc)] = true end
+end
+
 --- Chooses the descriptors that belong to one log objective: by parsed name first (the only reliable
--- link), then positionally inside the objective's own type, and finally "everything of that type".
-local function selectDescriptors(DB, objective, ordinal, byType, out)
+-- link), then positionally inside the objective's own type. Both steps skip descriptors another
+-- objective of this quest already claimed, so a name collision cannot give one creature to two
+-- objectives. `claimed` is optional; callers that do not track claims keep the old behaviour.
+local function selectDescriptors(DB, objective, ordinal, byType, out, claimed)
+    ordinal = tonumber(ordinal) or 1
     local list = byType[objective.type]
     if not list or #list == 0 then
         -- "event"/"unknown"/"progressbar" objectives may still be covered by an area trigger.
@@ -392,22 +438,43 @@ local function selectDescriptors(DB, objective, ordinal, byType, out)
     end
 
     if objective.name then
-        local wanted = lower(objective.name)
-        for _, desc in ipairs(list) do
-            local name = descriptorName(DB, desc)
-            if name and lower(name) == wanted then
-                out[#out + 1] = desc
+        local wanted, exact, positioned = lower(objective.name), nil, nil
+        for i, desc in ipairs(list) do
+            if not claimedBy(claimed, desc) then
+                local name = descriptorName(DB, desc)
+                if name and lower(name) == wanted then
+                    if not exact then exact = desc end
+                    -- When several descriptors share the name, the objective's own slot decides.
+                    if i == ordinal then positioned = desc end
+                end
             end
         end
-        if #out > 0 then return out end
+        local pick = positioned or exact
+        if pick then
+            out[#out + 1] = pick
+            claimDesc(claimed, pick)
+            return out
+        end
     end
 
-    if list[ordinal] then
-        out[#out + 1] = list[ordinal]
-        return out
+    -- Positional fallback. Prefer this objective's slot, then walk forward and only then back over
+    -- earlier slots no other objective took. Never fall back to "everything of this type": that is
+    -- how a single unnamed objective used to mark every creature in the quest.
+    for i = ordinal, #list do
+        local desc = list[i]
+        if not claimedBy(claimed, desc) then
+            out[#out + 1] = desc
+            claimDesc(claimed, desc)
+            return out
+        end
     end
-    for _, desc in ipairs(list) do
-        out[#out + 1] = desc
+    for i = 1, ordinal - 1 do
+        local desc = list[i]
+        if not claimedBy(claimed, desc) then
+            out[#out + 1] = desc
+            claimDesc(claimed, desc)
+            return out
+        end
     end
     return out
 end
@@ -450,8 +517,9 @@ local function targetsForDescriptor(DB, questID, entry, objective, desc, out)
         target.entityType = "npc"
         target.entityID = desc.id
         target.entityName = descriptorName(DB, desc) or objective.name or objective.text
-        -- A "monster" objective without a counter in its text is a talk-to, not a kill.
-        target.isTalk = (objective.name == nil)
+        -- The database's talk icon, or a talk verb in the line, says "conversation". An uncounted
+        -- line on its own is not enough: kill objectives whose name failed to parse look the same.
+        target.isTalk = M.IsTalkObjective(objective, desc)
         target.icon = target.isTalk and "talk" or "slay"
         target.key = format("q%d:o%d:npc%d", questID, objective.index, desc.id)
         if placeTarget(target, points) then out[#out + 1] = finishTarget(target) end
@@ -627,6 +695,9 @@ function M.BuildForQuest(questID)
     local byType = buildDescriptors(DB, quest)
 
     local ordinals = {}
+    -- One claim set per quest, shared by every objective: name matches and positional fallbacks
+    -- must not hand the same creature to two objectives.
+    local claimed = {}
     local objectives = entry.objectives or {}
 
     if #objectives == 0 then
@@ -656,7 +727,7 @@ function M.BuildForQuest(questID)
             ordinals[objective.type] = ordinal
             local before = #out
             if DB then
-                local selected = selectDescriptors(DB, objective, ordinal, byType, {})
+                local selected = selectDescriptors(DB, objective, ordinal, byType, {}, claimed)
                 for _, desc in ipairs(selected) do
                     if #out >= MAX_TARGETS_PER_QUEST then break end
                     targetsForDescriptor(DB, questID, entry, objective, desc, out)

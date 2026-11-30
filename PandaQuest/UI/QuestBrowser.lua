@@ -82,6 +82,10 @@ local HEADER = { 0.12, 0.10, 0.05, 1 }
 local EDGE = { 0.36, 0.30, 0.12, 1 }
 local ALLIANCE = { 0.25, 0.50, 1.0 }
 local HORDE = { 0.85, 0.20, 0.20 }
+-- The colour-blind pair keeps the same roles but swaps red for a light orange; blue and orange are
+-- told apart by the common red/green deficiencies as well as by the A/H letters drawn beside them.
+local ALLIANCE_CB = { 0.10, 0.45, 0.85 }
+local HORDE_CB = { 0.95, 0.65, 0.15 }
 local PARCHMENT = { 0.78, 0.67, 0.46, 1 }
 local INK = { 0.16, 0.11, 0.05 }
 local WINDOW_BG = { 0.07, 0.07, 0.10, 0.97 }
@@ -117,6 +121,20 @@ local PIN_RANK = { available = 1, complete = 2, node = 3 }
 ---------------------------------------------------------------------------
 
 local function catalog() return ns.QuestCatalog end
+
+--- The accessibility switches live beside the nameplate marks, so one setting covers both screens.
+local function marksProfile()
+    local p = ns.PQ and ns.PQ.db and ns.PQ.db.profile
+    return (p and p.questMobs) or (ns.DEFAULTS.profile and ns.DEFAULTS.profile.questMobs) or {}
+end
+
+local function colorBlindMarks()
+    return marksProfile().colorBlind and true or false
+end
+
+local function pinSize()
+    return marksProfile().bigIcons and floor(PIN_SIZE * 1.4) or PIN_SIZE
+end
 
 --- browserOption(key) -> the profile's browser.<key>; on until a profile says otherwise.
 -- questText: the quest giver's text under the objectives. rewards: the money and the reward items the
@@ -179,10 +197,21 @@ local function setColor(fontString, color)
 end
 
 local function sideColor(side)
-    if side == "alliance" then return ALLIANCE end
-    if side == "horde" then return HORDE end
+    local blind = colorBlindMarks()
+    if side == "alliance" then return blind and ALLIANCE_CB or ALLIANCE end
+    if side == "horde" then return blind and HORDE_CB or HORDE end
     return nil
 end
+
+--- sideMark(side) -> "A"|"H"|nil. Only drawn when colour-blind marks are on; the letter is a
+-- second cue next to the stripe and the word on the detail page.
+local function sideMark(side)
+    if not colorBlindMarks() then return nil end
+    if side == "alliance" then return "A" end
+    if side == "horde" then return "H" end
+    return nil
+end
+M.SideMark = sideMark
 
 local function ownerOf(object, suffix)
     return tostring(object) .. ":" .. suffix
@@ -418,7 +447,7 @@ end
 --- A pin arrives: it is invisible until its turn, then grows from a fraction of its size with a small
 -- overshoot (Motion.Pop) while it fades up; a ! or ? then starts to breathe.
 local function popPin(pin, delay)
-    pin:SetSize(PIN_SIZE, PIN_SIZE)
+    pin:SetSize(pinSize(), pinSize())
     pin:SetAlpha(0)
     Motion.Pop(pin, 0.35, PIN_POP, delay)
     Motion.Tween{ owner = ownerOf(pin, "arrive"), duration = PIN_POP * 0.5, delay = delay, from = 0, to = 1,
@@ -434,7 +463,7 @@ local function resetPin(pin)
     Motion.Cancel(ownerOf(pin, "pop"))
     Motion.Cancel(ownerOf(pin, "arrive"))
     Motion.StopPulse(pin)
-    pin:SetSize(PIN_SIZE, PIN_SIZE)
+    pin:SetSize(pinSize(), pinSize())
     pin:SetAlpha(1)
 end
 
@@ -654,7 +683,8 @@ function refreshList(changed)
         if record then
             row.questId = record.id
             local selected = record.id == selectedId
-            row.name:SetText(Util.Truncate(record.name, NAME_CHARS))
+            local mark = sideMark(record.side)
+            row.name:SetText((mark and (mark .. " ") or "") .. Util.Truncate(record.name, NAME_CHARS))
             setColor(row.name, selected and GOLD or TEXT)
             row.zone:SetText(Util.Truncate(Catalog.ZoneLabel(nil, record.area) or "", ZONE_CHARS))
             row.level:SetText(levelText(record.level))
@@ -707,6 +737,61 @@ local function selectQuest(questId)
     if refreshDetail then refreshDetail(changed) end
 end
 M.Select = selectQuest
+
+---------------------------------------------------------------------------
+-- Keyboard navigation
+---------------------------------------------------------------------------
+
+-- The window is mouse-first, but every row can be reached from the keyboard: Up/Down step, Page
+-- Up/Down jump a screen, Home/End go to the ends, Enter opens the selected row's menu and Escape
+-- closes the window. Focus is only taken by a click on a row, so opening the browser never steals
+-- the keys from the chat box; an EditBox that has focus keeps its own typing.
+local function typingInEditBox()
+    local getFocus = _G.GetCurrentFocus
+    if type(getFocus) ~= "function" then return false end
+    local focused = getFocus()
+    return type(focused) == "table" and focused ~= frame
+        and type(focused.IsObjectType) == "function" and focused:IsObjectType("EditBox")
+end
+
+--- HandleKey(key) -> true when the browser consumed the key. Public so a test can press a key
+-- without a client frame.
+function M.HandleKey(key)
+    if key == "ESCAPE" then
+        M.Hide()
+        return true
+    end
+    local total = #results
+    if total == 0 or type(key) ~= "string" then return false end
+    local index
+    for i = 1, total do
+        if results[i].id == selectedId then index = i break end
+    end
+    if key == "ENTER" then
+        if index and widgets.rows[index - scrollOffset] then
+            M.OpenRowMenu(results[index].id, widgets.rows[index - scrollOffset])
+        end
+        return true
+    end
+    local to
+    if key == "UP" then to = index and max(1, index - 1) or total
+    elseif key == "DOWN" then to = index and min(total, index + 1) or 1
+    elseif key == "HOME" then to = 1
+    elseif key == "END" then to = total
+    elseif key == "PRIOR" then to = index and max(1, index - ROWS) or 1
+    elseif key == "NEXT" then to = index and min(total, index + ROWS) or total
+    else return false end
+    if not to or to < 1 then to = 1 elseif to > total then to = total end
+    if to <= scrollOffset then scrollOffset = to - 1
+    elseif to > scrollOffset + ROWS then scrollOffset = to - ROWS end
+    selectQuest(results[to].id)
+    return true
+end
+
+--- MoveSelection(delta) -> true. Steps by one row in either direction (for callers with a wheel).
+function M.MoveSelection(delta)
+    return M.HandleKey((tonumber(delta) or 0) < 0 and "UP" or "DOWN")
+end
 
 ---------------------------------------------------------------------------
 -- Detail page
@@ -844,7 +929,7 @@ local function ensureMapTiles()
     map.pins = {}
     for i = 1, MAX_PINS do
         local p = map:CreateTexture(nil, "OVERLAY")
-        p:SetSize(PIN_SIZE, PIN_SIZE)
+        p:SetSize(pinSize(), pinSize())
         p:Hide()
         map.pins[i] = p
     end
@@ -1084,7 +1169,8 @@ function refreshDetail(animate)
     d.level:SetText(levelText(quest.questLevel))
     d.required:SetText(tostring(quest.requiredLevel or 0))
     d.difficulty:SetText(difficultyText(quest.questLevel))
-    d.side:SetText(Util.Truncate(sideText(side), 14))
+    local mark = sideMark(side)
+    d.side:SetText((mark and (mark .. " ") or "") .. Util.Truncate(sideText(side), 14))
     local shareable = quest.questFlags and bit and bit.band(quest.questFlags, ns.Schema.questFlags.SHARABLE) ~= 0
     d.shareable:SetText(shareable and L["Yes"] or L["No"])
     d.questId:SetText(tostring(selectedId))
@@ -1580,6 +1666,8 @@ local function buildList(parent)
         if row.RegisterForClicks then row:RegisterForClicks("LeftButtonUp", "RightButtonUp") end
         row:SetScript("OnClick", function(self, button)
             if not self.questId then return end
+            -- Clicking a row gives the window the keyboard so the arrow keys work from there on.
+            if frame and frame.SetFocus then frame:SetFocus() end
             selectQuest(self.questId)
             if button == "RightButton" then M.OpenRowMenu(self.questId, self) else hideRowMenu() end
         end)
@@ -1819,6 +1907,11 @@ local function build()
     if frame.SetClampedToScreen then frame:SetClampedToScreen(true) end
     frame:SetMovable(true)
     frame:EnableMouse(true)
+    frame:EnableKeyboard(true)
+    frame:SetScript("OnKeyDown", function(_, key)
+        if typingInEditBox() then return end
+        M.HandleKey(key)
+    end)
     if frame.RegisterForDrag then frame:RegisterForDrag("LeftButton") end
     frame:SetScript("OnDragStart", function(self) self:StartMoving() end)
     frame:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)

@@ -512,8 +512,10 @@ function M.ArrivalText(nowClock)
     local at = (tonumber(nowClock) or time()) + (total - spent)
     local text = format(L["Arrives at %s"], date("%H:%M", floor(at + 0.5)))
     local Eta = ns.FlightEta
-    if shown.source and Eta and Eta.IsMeasured and not Eta.IsMeasured(shown.source) then
-        text = text .. " " .. L["(estimated)"]
+    if shown.source and Eta and Eta.IsMeasured then
+        -- Measured and estimated times look the same on a bar; the word says which one it is.
+        local label = Eta.IsMeasured(shown.source) and L["(measured)"] or L["(estimated)"]
+        text = text .. " " .. label
     end
     return text
 end

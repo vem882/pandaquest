@@ -1080,6 +1080,31 @@ T["Possible skill-up (estimate)"] = "Mahdollinen taitopiste (arvio)"
 T["Low skill-up chance (estimate)"] = "Pieni taitopisteen mahdollisuus (arvio)"
 T["No skill-up expected"] = "Ei odotettavaa taitopistettä"
 
+-- Saavutettavuus, hehkut ja lentoaikojen luotettavuus (0.2.894)
+T["Loot for: %s"] = "Kerättävää: %s"
+T["Larger quest marks"] = "Suuremmat tehtävämerkit"
+T["Draw the marks on nameplates 30 percent larger."] = "Piirrä nimetaulujen merkit 30 prosenttia suurempina."
+T["Mark role with a letter too"] = "Lisää merkkiin kirjain"
+T["Adds K, L, T, A or ? under a mark so its role does not depend on colour alone."] =
+    "Lisää merkin alle K, L, T, A tai ?, jotta rooli ei riipu pelkästä väristä."
+T["Show only the current objective"] = "Näytä vain nykyinen tavoite"
+T["With the arrow pointing at an objective, only that objective's pins are drawn."] =
+    "Kun nuoli osoittaa tavoitetta, kartalla näytetään vain sen tavoitteen merkit."
+T["Objective halos"] = "Tavoitehehkut"
+T["Kill, loot and gathering targets carry a soft halo. The colour says which is which."] =
+    "Tapettavilla, kerättävillä ja keräilykohteilla on pehmeä hehku. Väri kertoo kummasta on kyse."
+T["Halo strength"] = "Hehkun voimakkuus"
+T["How bright the halo is. 0 turns it off."] = "Kuinka kirkas hehku on. 0 kytkee sen pois."
+T["Halo pulse"] = "Hehkun sykähdys"
+T["Seconds for one gentle breath. 0 keeps the halo steady."] =
+    "Sekunteja yhteen hellävaraisten hengähdykseen. 0 pitää hehkun tasaisena."
+T["(measured)"] = "(mitattu)"
+T["Measured (%d flights)"] = "Mitattu (%d lentoa)"
+T["All players (%d flights)"] = "Kaikki pelaajat (%d lentoa)"
+T["One flight of mine"] = "Yksi oma lento"
+T["Estimated from the flight path"] = "Arvioitu lentoreitin perusteella"
+T["Estimated from the distance"] = "Arvioitu etäisyyden perusteella"
+
 ns.LOCALE_TABLES = ns.LOCALE_TABLES or {}
 ns.LOCALE_TABLES.fiFI = T
 

@@ -58,7 +58,13 @@ ns.DEFAULTS = {
         map = { showAvailable = true, showObjectives = true, showTurnIn = true, showOnMinimap = true, iconScale = 1.0,
                 minimapIconScale = 1.0, lowLevelQuests = false, showRepeatable = true, showDungeon = false, showRaid = false,
                 showPvP = false, showPetBattle = true, clusterSpawns = true, fadeMinimapEdge = true,
-                nodeScale = 1.0, minimapMaxNodes = 20, minimapFade = 0.6 },
+                nodeScale = 1.0, minimapMaxNodes = 20, minimapFade = 0.6,
+                -- Only the objective the arrow points at, instead of every pin in the quest log.
+                currentObjectiveOnly = false },
+        -- One halo setting for the map pins and the nameplate marks: they are the same signal.
+        -- The defaults are the quiet, steady halo the addon shipped with; a duration above zero
+        -- makes it breathe slowly instead.
+        halo = { strength = 0.4, duration = 0 },
         -- Profession nodes. `onlyMyProfessions` is the filter that keeps the map
         -- honest for a character with no gathering profession at all - it draws nothing rather
         -- than a zone full of veins nobody here can touch - while `showUngatherable` is the

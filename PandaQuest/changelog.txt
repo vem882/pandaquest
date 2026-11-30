@@ -1,3 +1,18 @@
+0.2.894
+- quest - each NPC is claimed once, so kill-credit and loot name collisions pick the right one.
+
+- quest - talk-to targets need the talk icon or a talk verb, not just a missing counter.
+
+- map - kill, loot and gathering halos get their own colours, strength and pulse length.
+
+- map - rare and chest respawn data when known, denser spawn clusters, current-objective filter.
+
+- accessibility - larger quest marks, role letters, and keyboard navigation in the browser.
+
+- flight - measured/estimated labels and summed own leg times for multi-hop chains.
+
+- ci - local workflow runs package checks, Lua syntax and luacheck when the tools exist.
+
 0.2.891
 - quest - use one place for a giver or hand-in so the arrow, card and map pin agree
 

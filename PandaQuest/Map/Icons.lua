@@ -288,6 +288,24 @@ local KIND_COLORS = {
 }
 M.KIND_COLORS = KIND_COLORS
 
+-- The quiet halos Map/Pins.lua draws behind kill, loot and gathering objectives use their own
+-- three colours, so the reason a dot is lit can be read without reading its tooltip. They are
+-- deliberately far apart in hue and all bright enough on both the map's dark and light terrain.
+-- "kill" is a warm red, "loot" a gold, "gather" a cool green.
+local HALO_COLORS = {
+    kill = { 1.00, 0.38, 0.30 },
+    loot = { 1.00, 0.82, 0.20 },
+    gather = { 0.35, 0.90, 0.55 },
+}
+M.HALO_COLORS = HALO_COLORS
+
+--- Icons.HaloColor(kind) -> r, g, b. An unknown kind falls back to the kill red rather than a
+-- white halo that would look like the current target's pulse.
+function M.HaloColor(kind)
+    local color = HALO_COLORS[kind] or HALO_COLORS.kill
+    return color[1], color[2], color[3]
+end
+
 --- Icons.KindColor(kind) -> r, g, b. A kind this table does not know gets plain white rather than
 -- nil, so a kind added to Nodes/Professions.lua before it is given a colour still draws.
 function M.KindColor(kind)

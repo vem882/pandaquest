@@ -785,3 +785,24 @@ L["Community objective observation"] = true
 
 L["%d new prices in this batch. %d queued for Sync after logout or reload."] = true
 L["Find next"] = true
+
+-- Accessibility, objective halos and flight confidence (0.2.894)
+L["Loot for: %s"] = true
+L["Larger quest marks"] = true
+L["Draw the marks on nameplates 30 percent larger."] = true
+L["Mark role with a letter too"] = true
+L["Adds K, L, T, A or ? under a mark so its role does not depend on colour alone."] = true
+L["Show only the current objective"] = true
+L["With the arrow pointing at an objective, only that objective's pins are drawn."] = true
+L["Objective halos"] = true
+L["Kill, loot and gathering targets carry a soft halo. The colour says which is which."] = true
+L["Halo strength"] = true
+L["How bright the halo is. 0 turns it off."] = true
+L["Halo pulse"] = true
+L["Seconds for one gentle breath. 0 keeps the halo steady."] = true
+L["(measured)"] = true
+L["Measured (%d flights)"] = true
+L["All players (%d flights)"] = true
+L["One flight of mine"] = true
+L["Estimated from the flight path"] = true
+L["Estimated from the distance"] = true
