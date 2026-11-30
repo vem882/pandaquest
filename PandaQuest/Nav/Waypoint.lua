@@ -459,6 +459,27 @@ local function buildZoneIndex()
     for _, uiMapID in pairs(Data.areaIdToUiMapId or {}) do
         if type(uiMapID) == "number" and uiMapID > 0 and not seen[uiMapID] then seen[uiMapID] = true; ids[#ids + 1] = uiMapID end
     end
+    -- The generated zone tables are not always installed (a lite addon tree, or a database that
+    -- has not loaded yet). The client still knows every map's localised name, so ask it for the
+    -- map tree as well: "/way The Jade Forest 40 60" must not depend on a generated file. Names
+    -- from the database are still added below and win on a tie through the same rank ordering.
+    if C_Map and type(C_Map.GetMapChildrenInfo) == "function" and C_Map.GetFallbackWorldMapID then
+        local ok, root = pcall(C_Map.GetFallbackWorldMapID)
+        if ok and root then
+            local got, children = pcall(C_Map.GetMapChildrenInfo, root, nil, true)
+            if got and type(children) == "table" then
+                for _, info in ipairs(children) do
+                    if type(info) == "table" and type(info.mapID) == "number" then
+                        if not seen[info.mapID] then
+                            seen[info.mapID] = true
+                            ids[#ids + 1] = info.mapID
+                        end
+                        addName(index, info.name, info.mapID)
+                    end
+                end
+            end
+        end
+    end
     tsort(ids)
     for _, uiMapID in ipairs(ids) do addName(index, zoneName(uiMapID), uiMapID) end
     if Zones and Zones.GetUiMapIdByAreaId then

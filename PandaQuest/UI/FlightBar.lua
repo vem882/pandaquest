@@ -513,9 +513,14 @@ function M.ArrivalText(nowClock)
     local text = format(L["Arrives at %s"], date("%H:%M", floor(at + 0.5)))
     local Eta = ns.FlightEta
     if shown.source and Eta and Eta.IsMeasured then
-        -- Measured and estimated times look the same on a bar; the word says which one it is.
-        local label = Eta.IsMeasured(shown.source) and L["(measured)"] or L["(estimated)"]
-        text = text .. " " .. label
+        -- An estimate has always said so here: it is the honest answer to "when do we land?".
+        if not Eta.IsMeasured(shown.source) then
+            text = text .. " " .. L["(estimated)"]
+        elseif settings().confidence then
+            -- A measured clock used to leave the word out; spell it out only when asked, so the
+            -- arrival text keeps its old shape by default.
+            text = text .. " " .. L["(measured)"]
+        end
     end
     return text
 end

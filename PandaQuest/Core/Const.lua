@@ -83,6 +83,10 @@ ns.DEFAULTS = {
         -- anchor returns rather than three: rebuilding the anchor from `barPoint` alone assumes
         -- the client leaves point == relativePoint after a drag, and nothing here can check that.
         flight = { tooltipETA = true,
+                   -- The time line already says "measured" vs "estimated" in its own words. This
+                   -- adds a separate confidence line under it and a word on a measured arrival
+                   -- clock, for players who want that spelled out rather than implied.
+                   confidence = false,
                    bar = true, barLocked = false, barScale = 1.0,
                    barPoint = "CENTER", barRelPoint = "CENTER", barX = 0, barY = -200 },
         -- Archaeology. `snapshotOnOpen` reads the archaeology window's own numbers --
