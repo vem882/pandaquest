@@ -1,4 +1,4 @@
-0.2.894
+0.2.899
 - quest - each NPC is claimed once, so kill-credit and loot name collisions pick the right one.
 
 - quest - talk-to targets need the talk icon or a talk verb, not just a missing counter.
