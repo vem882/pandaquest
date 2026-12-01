@@ -102,6 +102,7 @@ MOP = Game(
         "Database\\Data\\Seed.lua",
         "Database\\Overrides\\Wowhead.lua",
         "Database\\Overrides\\Community.lua",
+        "Database\\Overrides\\Advisor.lua",
         "Database\\Overrides\\Portal.lua",
         "Database\\Overrides\\Flights.lua",
     ),
@@ -114,7 +115,8 @@ def _notes(english: str, finnish: str) -> tuple[str, ...]:
 
 def _database(folder: str, *, seed: bool) -> tuple[str, ...]:
     """A game's database lines: its own folder's generated files and overrides, the companion's shared
-    Community.lua, and -- for the games pfQuest describes (vanilla and TBC) -- its respawn/drop seed."""
+    Community.lua and Advisor.lua, and -- for the games pfQuest describes (vanilla and TBC) -- its
+    respawn/drop seed."""
     base = f"Database\\{folder}"
     return (
         f"{base}\\Data\\Meta.lua",
@@ -125,6 +127,7 @@ def _database(folder: str, *, seed: bool) -> tuple[str, ...]:
         *(("Database\\Data\\Seed.lua",) if seed else ()),
         f"{base}\\Overrides\\Wowhead.lua",
         "Database\\Overrides\\Community.lua",
+        "Database\\Overrides\\Advisor.lua",
         f"{base}\\Overrides\\Portal.lua",
     )
 

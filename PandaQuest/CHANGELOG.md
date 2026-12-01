@@ -4,6 +4,13 @@ All notable changes to PandaQuest are documented here.
 
 Older data syncs: see each version's GitHub release notes and https://pd.zroot.it/changelog
 
+## [0.2.962] - 2026-11-30
+
+- advisor - read the hub's shared item and quest suggestions, strongest first, with no remote call
+- tooltips - item and quest tooltips gain a "PandaQuest hint:" line when the hub has a suggestion
+- languages - Finnish translations for the new advisor hint lines
+- ci - the generated Advisor.lua is listed in every game's database TOC
+
 ## [0.2.936] - 2026-11-30
 
 - quest - each NPC is claimed once, so kill-credit and loot name collisions pick the right one

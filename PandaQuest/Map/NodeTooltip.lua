@@ -49,6 +49,7 @@ local COLOR_QUEST = { 1, 0.82, 0 }
 local COLOR_OBJECTIVE = { 0.8, 0.8, 0.8 }
 local COLOR_COMPLETE = { 0.2, 1, 0.2 }
 local COLOR_DIM = { 0.5, 0.5, 0.5 }
+local COLOR_HINT = { 0.55, 0.78, 0.95 }     -- an extra hub hint, not one of the database's own sources
 
 local NAME_COLOR = {
     npc = { 1, 0.85, 0.3 },
@@ -452,7 +453,41 @@ local function addQuests(lines, node, headerKind, headerID)
                 end
             end
         end
+        -- One extra hint under the quest, never in place of its objectives. QuestLog owns the
+        -- wording and answers nil when the hub has no suggestion for this quest.
+        local QuestLog = ns.QuestLog
+        local hint = QuestLog and QuestLog.HintLine and QuestLog.HintLine(questID)
+        if hint then addLine(lines, hint, COLOR_HINT, true, "hint") end
     end
+end
+
+-- A loot pin stands on the creature or object that holds the item, so an item hint is read off its
+-- Target there; an item pin is the item itself. A node with no item behind it gets no line.
+local function advisorItemID(kind, id, node)
+    if kind == "item" and type(id) == "number" then return id end
+    local targets = node.targets
+    if type(targets) ~= "table" then return nil end
+    for i = 1, #targets do
+        local target = targets[i]
+        if type(target) == "table" and target.entityType == "item"
+            and type(target.entityID) == "number" then
+            return target.entityID
+        end
+    end
+    return nil
+end
+
+local function addAdvisorHint(lines, kind, id, node)
+    local Advisor = ns.Advisor
+    if not (Advisor and Advisor.GetItemSources and Advisor.Format) then return end
+    local itemID = advisorItemID(kind, id, node)
+    if not itemID then return end
+    local list = Advisor.GetItemSources(itemID)
+    local top = list and list[1]
+    if not top then return end
+    local text = Advisor.Format(top)
+    if not text then return end
+    addLine(lines, format(tr("PandaQuest hint: %s"), text), COLOR_HINT, true, "hint")
 end
 
 ---------------------------------------------------------------------------
@@ -542,6 +577,7 @@ function M.BuildLines(node, lines)
     end
 
     addQuests(lines, node, kind, id)
+    addAdvisorHint(lines, kind, id, node)
     return lines
 end
 

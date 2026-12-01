@@ -248,6 +248,11 @@ local T = {
     ["%d Hour"] = "%d t",
     ["%d Hours"] = "%d t",
 
+    -- Database/Advisor
+    ["PandaQuest hint: %s"] = "PandaQuest-vihje: %s",
+    ["%s · %d,%d"] = "%s · %d,%d",
+    [" (%d reports)"] = " (%d raporttia)",
+
     -- UI/Options
     ["General"] = "Yleiset",
     ["PandaQuest works out of the box. Everything below is optional."] =

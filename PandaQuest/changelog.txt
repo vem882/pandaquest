@@ -1,3 +1,12 @@
+0.2.1006
+- advisor - read the hub's shared item and quest suggestions, strongest first, with no remote call
+
+- tooltips - item and quest tooltips gain a "PandaQuest hint:" line when the hub has a suggestion
+
+- languages - Finnish translations for the new advisor hint lines
+
+- ci - the generated Advisor.lua is listed in every game's database TOC
+
 0.2.936
 - quest - each NPC is claimed once, so kill-credit and loot name collisions pick the right one.
 

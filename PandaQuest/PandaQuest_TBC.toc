@@ -56,6 +56,7 @@ Database\Zones.lua
 Database\Overrides\Community.lua
 Database\QuestieDB.lua
 Database\DB.lua
+Database\Advisor.lua
 Quest\Player.lua
 Quest\QuestLog.lua
 Quest\Objectives.lua

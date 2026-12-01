@@ -17,9 +17,14 @@ ns.QuestLog = M
 local Log, Compat = ns.Log, ns.Compat
 
 local type, pairs, ipairs, next, pcall, tonumber, tostring = type, pairs, ipairs, next, pcall, tonumber, tostring
-local gsub, match, sub = string.gsub, string.match, string.sub
+local gsub, match, sub, format = string.gsub, string.match, string.sub, string.format
 local concat = table.concat
 local wipe = wipe or table.wipe
+
+local function tr(key)
+    local L = ns.L
+    return (L and L[key]) or key
+end
 
 -- The module is its own AceEvent/AceTimer/AceBucket target (Core/Const.lua embeds them in every
 -- module). AceEvent keeps one handler per (target, event), so registering on the module never
@@ -425,6 +430,21 @@ function M.GetObjective(questID, index)
     local entry = current[questID]
     if not entry then return nil end
     return entry.objectives[index]
+end
+
+--- HintLine(questID) -> "PandaQuest hint: ..."|nil. One extra line for a quest's tooltip, built from
+-- the hub's strongest suggestion. Nothing is added when the export is absent or has no zone/coordinate
+-- worth printing, so the log and its readers keep their existing wording.
+function M.HintLine(questID)
+    local Advisor = ns.Advisor
+    if not (Advisor and Advisor.GetQuestTargets and Advisor.Format) then return nil end
+    if type(questID) ~= "number" then return nil end
+    local list = Advisor.GetQuestTargets(questID)
+    local top = list and list[1]
+    if not top then return nil end
+    local text = Advisor.Format(top)
+    if not text then return nil end
+    return format(tr("PandaQuest hint: %s"), text)
 end
 
 function M.GetCount()

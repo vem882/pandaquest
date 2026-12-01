@@ -189,6 +189,11 @@ L["%d Mins"] = true
 L["%d Hour"] = true
 L["%d Hours"] = true
 
+-- Database/Advisor
+L["PandaQuest hint: %s"] = true
+L["%s · %d,%d"] = true
+L[" (%d reports)"] = true
+
 -- UI/Options
 L["General"] = true
 L["PandaQuest works out of the box. Everything below is optional."] = true
