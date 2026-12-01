@@ -27,6 +27,8 @@ local hooked = false
 local cache = {}                        -- "npc:57232" -> { {text=, r=, g=, b=}, ... }
 local cacheCount = 0
 local vendorHotkey, vendorItemID
+local vendorBound = false               -- SHIFT-M is currently overridden by vendorHotkey
+local vendorClearPending = false        -- a clear was asked for in combat; done on PLAYER_REGEN_ENABLED
 local vendorPins = {}
 local VENDOR_PIN_REF = "PandaQuestItemVendors"
 local MAX_VENDOR_PINS = 120
@@ -307,15 +309,40 @@ function M.ShowVendorsOnMap(itemID)
         end
     end
     if not firstMap then return false end
-    if frame.SetMapID then pcall(frame.SetMapID, frame, firstMap) end
-    if not frame:IsShown() then frame:Show() end
+    -- Calling WorldMapFrame:SetMapID or :Show() from addon code taints the map canvas: the next
+    -- time the player opens or closes the map in combat, Blizzard's own pin code is blocked
+    -- (ADDON_ACTION_BLOCKED ... SetPassThroughButtons). Open it through a secure path only:
+    -- C_Map.OpenWorldMap where the client has it, otherwise the UI panel manager on the
+    -- player's current zone (the vendor pins are still placed on their own maps).
+    local cmap = _G.C_Map
+    if cmap and type(cmap.OpenWorldMap) == "function" then
+        if pcall(cmap.OpenWorldMap, firstMap) then return true end
+    end
+    if not frame:IsShown() and type(ShowUIPanel) == "function" then
+        pcall(ShowUIPanel, frame)
+    end
     return true
 end
 
+-- Override bindings are protected: SetOverrideBindingClick and ClearOverrideBindings are blocked
+-- in combat (ADDON_ACTION_BLOCKED). The tooltip hooks run on every world-cursor tooltip update,
+-- combat included, so the binding is only touched out of combat, only cleared when it was actually
+-- set, and a clear asked for in combat waits for PLAYER_REGEN_ENABLED.
+local function inCombat()
+    return ns.Compat.InCombatLockdown()
+end
+
 local function clearVendorShortcut()
+    if not vendorBound then return end
+    if inCombat() then
+        vendorClearPending = true
+        return
+    end
     if vendorHotkey and ClearOverrideBindings then
         ClearOverrideBindings(vendorHotkey)
     end
+    vendorBound = false
+    vendorClearPending = false
 end
 
 -- Tooltips vanish before a button placed below them can be reached with the
@@ -323,7 +350,8 @@ end
 -- hovered, Shift+M opens the map at its known vendor locations.
 local function showVendorShortcut(tooltip, itemID)
     local DB = ns.DB
-    local vendors = DB and DB.GetItemSources and DB.GetItemSources(itemID).vendors
+    local sources = DB and DB.GetItemSources and DB.GetItemSources(itemID)
+    local vendors = type(sources) == "table" and sources.vendors or nil
     if type(vendors) ~= "table" or #vendors == 0 then
         clearVendorShortcut()
         return
@@ -333,11 +361,19 @@ local function showVendorShortcut(tooltip, itemID)
         vendorHotkey:SetScript("OnClick", function()
             if vendorItemID then M.ShowVendorsOnMap(vendorItemID) end
         end)
+        vendorHotkey:RegisterEvent("PLAYER_REGEN_ENABLED")
+        vendorHotkey:SetScript("OnEvent", function()
+            if vendorClearPending then clearVendorShortcut() end
+        end)
     end
     vendorItemID = itemID
-    if not (InCombatLockdown and InCombatLockdown()) and SetOverrideBindingClick then
+    if not vendorBound and not inCombat() and SetOverrideBindingClick then
         SetOverrideBindingClick(vendorHotkey, true, "SHIFT-M", "PandaQuestVendorMapHotkey")
+        vendorBound = true
     end
+    -- In combat with no binding in place, Shift+M would do nothing: do not advertise it.
+    if not vendorBound then return end
+    vendorClearPending = false          -- the binding is wanted again for this item
     tooltip:AddLine("Press Shift+M to show vendors on map", COLOR_SOURCE[1], COLOR_SOURCE[2], COLOR_SOURCE[3], true)
     if tooltip.Show then tooltip:Show() end
 end
