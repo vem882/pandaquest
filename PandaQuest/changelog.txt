@@ -1,4 +1,4 @@
-0.2.1010
+0.2.1016
 - advisor - read the hub's shared item and quest suggestions, strongest first, with no remote call
 
 - tooltips - item and quest tooltips gain a "PandaQuest hint:" line when the hub has a suggestion
