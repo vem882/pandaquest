@@ -430,6 +430,7 @@ end
 -- objectives. `claimed` is optional; callers that do not track claims keep the old behaviour.
 local function selectDescriptors(DB, objective, ordinal, byType, out, claimed)
     ordinal = tonumber(ordinal) or 1
+    if ordinal < 1 then ordinal = 1 end
     local list = byType[objective.type]
     if not list or #list == 0 then
         -- "event"/"unknown"/"progressbar" objectives may still be covered by an area trigger.
@@ -460,17 +461,23 @@ local function selectDescriptors(DB, objective, ordinal, byType, out, claimed)
     -- Positional fallback. Prefer this objective's slot, then walk forward and only then back over
     -- earlier slots no other objective took. Never fall back to "everything of this type": that is
     -- how a single unnamed objective used to mark every creature in the quest.
-    for i = ordinal, #list do
+    local count = #list
+    for i = ordinal, count do
         local desc = list[i]
-        if not claimedBy(claimed, desc) then
+        if desc and not claimedBy(claimed, desc) then
             out[#out + 1] = desc
             claimDesc(claimed, desc)
             return out
         end
     end
-    for i = 1, ordinal - 1 do
+    -- Ordinals count log lines, descriptors come from the database: a quest can have more objectives
+    -- of one type than the database has descriptors for it. Walk back only over slots the list
+    -- actually has; ordinal - 1 can be past its end, where descKey(nil) used to crash the rebuild.
+    local back = ordinal - 1
+    if back > count then back = count end
+    for i = 1, back do
         local desc = list[i]
-        if not claimedBy(claimed, desc) then
+        if desc and not claimedBy(claimed, desc) then
             out[#out + 1] = desc
             claimDesc(claimed, desc)
             return out

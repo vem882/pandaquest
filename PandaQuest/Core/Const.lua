@@ -195,6 +195,12 @@ ns.MODULE_ORDER = {
     -- the rest back, so it comes after that one.
     "RecipeStore", "RecipeScanner", "Archaeology",
     "Telemetry", "CharacterSheet", "Consent", "Community",
+    -- Native implementations of the quest-helper features PandaQuest did not have yet. Comms is a
+    -- shared transport and stays on; the rest are player-switchable features.
+    "Comms", "Landmarks", "QuestTracker", "QuestTimers", "AchievementTracker",
+    "ChatLinks", "QuestSounds", "Coordinates", "Journal", "Notes",
+    "ServiceMenu", "ProfessionStations", "DailyHubs", "IconOptions",
+    "AutoQuest", "Diagnostics",
 }
 
 -- The modules a player may switch off (Options > Modules; profile.modules.<Name>, on by default).
@@ -206,6 +212,10 @@ ns.OPTIONAL_MODULES = {
     "Tracker", "Notify", "DigSiteBar",
     "RecipeScanner", "Archaeology",
     "Telemetry", "CharacterSheet",
+    "Landmarks", "QuestTracker", "QuestTimers", "AchievementTracker",
+    "ChatLinks", "QuestSounds", "Coordinates", "Journal", "Notes",
+    "ServiceMenu", "ProfessionStations", "DailyHubs", "IconOptions",
+    "AutoQuest", "Diagnostics",
 }
 
 -- profile.modules.<Name> = true for every optional module. A new key: nothing is moved into it.

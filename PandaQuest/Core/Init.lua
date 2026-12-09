@@ -255,6 +255,8 @@ ns.COMMAND_LINES = {
     "/pq quests [questID] - browse every quest in the database",
     "/pq lang auto|<locale> - interface language",
     "/pq config [section] [option] [value] - change any setting from chat",
+    "/pq journal - journal and notes | /pq landmark - map landmarks | /pq tracker - standalone tracker",
+    "/pq autoquest on|off - opt-in automation | /pq profile [reset] - profiler | /pq validate - cache check",
     "/pq help all - every command",
 }
 
@@ -452,7 +454,20 @@ function ns.StatusLines()
 end
 
 commands.status = function()
-    for _, line in ipairs(ns.StatusLines()) do Log.Print("%s", line) end
+    local lines = ns.StatusLines()
+    if ns.Diagnostics and ns.Diagnostics.AppendStatusLines then ns.Diagnostics.AppendStatusLines(lines) end
+    for _, line in ipairs(lines) do Log.Print("%s", line) end
+end
+
+-- New opt-in helpers. The modules own the behaviour; Init only routes the verbs.
+commands.autoquest = function(arg)
+    if ns.AutoQuest and ns.AutoQuest.ChatCommand then ns.AutoQuest.ChatCommand(arg) end
+end
+commands.profile = function(arg)
+    if ns.Diagnostics and ns.Diagnostics.ProfileCommand then ns.Diagnostics.ProfileCommand(arg) end
+end
+commands.validate = function()
+    if ns.Diagnostics and ns.Diagnostics.ValidateCommand then ns.Diagnostics.ValidateCommand() end
 end
 
 commands.trace = function() ns.Trace.Show() end

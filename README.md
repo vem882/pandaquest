@@ -65,10 +65,27 @@ are also available on the same release page.
 - **Tracker additions** and short notifications.
 - **Links** to the quest's, NPC's or object's page on pd.zroot.it.
 - **Languages:** English, every language the WoW client offers, and Finnish.
+- **Journal and Notes:** search quests, NPCs, objects and items by name or ID, keep a personal
+  history, and save quests, items, NPCs, locations or free-form text for later.
+- **Landmarks:** named custom map pins, manual NPC notes, and opt-in sharing with your party or raid.
+- **Tracker and timers:** an optional standalone quest tracker, quest countdowns, a stopwatch and
+  tracked achievements.
+- **Party, chat and map extras:** opt-in quest-progress sharing, clickable quest links, service and
+  profession-station directories, daily hubs, live coordinates, sounds and a diagnostic profiler.
 - **Optional:** TomTom (the target as a TomTom waypoint) and QuestieDB (fills gaps in the
   PandaQuest Database).
 
 The addon is built on Ace3 (modules, timers, saved variables, options).
+
+## Screenshots
+
+These screenshots are rendered from the addon itself with the
+[WoW UI Simulator](https://github.com/Osso/wow-ui-sim), using its Mists profile;
+they are not mockups.
+
+| Quest browser | Navigation settings |
+| --- | --- |
+| ![PandaQuest quest browser](docs/screenshots/quest-browser.png) | ![PandaQuest navigation settings](docs/screenshots/options-navigation.png) |
 
 ## Supported games
 
@@ -95,7 +112,10 @@ clients is still in progress; do not treat detection as a claim of full support.
 
 ## Privacy and data sharing
 
-- The addon **cannot send anything**; the WoW client does not allow it.
+- The addon makes **no network uploads** from inside the game. Quest progress sharing, landmark sharing
+  and chat announcements use short party/raid addon messages or player-visible chat only when you
+  explicitly switch them on; all of them are **off by default** (`Options > Modules`, `Options >
+  Comms`, `Options > Landmarks`, `Options > Chat`). Nothing is sent to the site by the addon itself.
 - Sharing is **off by default**. If you say yes (`/pq consent` or Options), the addon writes what
   you do while questing — quest progress, positions outside instances, flights, your gear, your
   guild's name and your rank in it — into `PandaQuestSync` in your SavedVariables. No chat, no names of other players, no bag contents.

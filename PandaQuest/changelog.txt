@@ -1,3 +1,36 @@
+0.2.1336
+- party - opt-in addon messages share quest progress, landmark offers and revision changes.
+
+- tracker - optional standalone quest tracker with sorting, fading, collapsing and super tracking.
+
+- timers - quest countdown rows and a stopwatch, with a low-time warning.
+
+- achievements - tracked achievements and criteria progress in the tracker, capped by the client.
+
+- chat - native quest links, a chat filter and opt-in progress announcements.
+
+- journal - search by name or ID, personal history, zone/faction summaries and raw detail pages.
+
+- notes - a Notes tab for quests, items, NPCs, locations and free-form text to revisit later.
+
+- landmarks - named custom map landmarks, manual map notes and opt-in sharing with the party.
+
+- services - right-click directory for mailboxes, trainers, meeting stones and profession stations.
+
+- map - weapon-master skills and profession stations as pins, plus flash, hover and layer options.
+
+- dailies - daily hubs and gossip-safe refresh for choice quests that Blizzard completes quietly.
+
+- automation - opt-in auto accept and turn-in with an NPC deny-list and a per-minute action cap.
+
+- sounds - configurable objective, completion, acceptance and timer-warning sound effects.
+
+- coordinates - live player and cursor coordinates with a /pq where command.
+
+- diagnostics - opt-in profiler, peer version check, status lines and read-only cache validation.
+
+- privacy - outgoing addon messages and chat announcements are off by default and documented.
+
 0.2.1016
 - advisor - read the hub's shared item and quest suggestions, strongest first, with no remote call
 

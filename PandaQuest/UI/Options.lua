@@ -488,6 +488,9 @@ end
 M.CATEGORIES = {
     { key = "navigation", name = L["Navigation"], icon = "Interface\\Icons\\INV_Misc_Map_01",
       groups = { "arrow", "nav", "tracker", "hidden", "questmobs" } },
+    { key = "helpers", name = L["Quest helpers"], icon = "Interface\\Icons\\INV_Misc_Book_08",
+      groups = { "questTracker", "questTimers", "achievementTracker", "journal", "notes", "landmarks",
+                 "services", "stations", "dailyhubs", "iconOptions", "AutoQuest", "Diagnostics", "comms" } },
     { key = "map", name = L["Map & Minimap"], icon = "Interface\\Icons\\INV_Misc_Map02", groups = { "map" } },
     { key = "tooltips", name = L["Tooltips"], icon = "Interface\\Icons\\INV_Misc_Note_01", groups = { "tooltips" } },
     { key = "flight", name = L["Flight"], icon = "Interface\\Icons\\Ability_Mount_Wyvern_01", groups = { "flight" } },

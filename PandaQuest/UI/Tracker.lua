@@ -42,6 +42,10 @@ end
 -- told apart here, on every layout.
 local function enabled()
     if not ns.IsModuleWanted("Tracker") then return false end
+    -- The standalone tracker and the Blizzard WatchFrame decorations are mutually exclusive: the
+    -- standalone window owns its rows, and duplicating them here would show every quest twice.
+    if ns.QuestTracker and ns.QuestTracker.ShouldSuppressLegacyTracker
+       and ns.QuestTracker.ShouldSuppressLegacyTracker() then return false end
     local p = trackerProfile()
     return not p or p.enhanceBlizzard ~= false
 end
