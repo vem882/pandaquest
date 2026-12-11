@@ -20,7 +20,11 @@ local function settings()
     local p = ns.PQ and ns.PQ.db and ns.PQ.db.profile
     if type(p) ~= "table" then return {} end
     if type(p.iconOptions) ~= "table" then p.iconOptions = {} end
-    return p.iconOptions
+    local s = p.iconOptions
+    -- Opt-in: the little "PQ" button was unclear on the map. Existing profiles get it switched off
+    -- once; anyone who explicitly turns it back on keeps that choice.
+    if s.worldMapButton == nil then s.worldMapButton = false end
+    return s
 end
 
 local function active()
@@ -119,8 +123,20 @@ local function installButton()
     local control = CreateFrame("Button", "PandaQuestWorldMapButton", map, "UIPanelButtonTemplate")
     control:SetSize(26, 22)
     control:SetPoint("TOPLEFT", 8, -8)
-    control:SetText("PQ")
+    control:SetText("")
+    local icon = control:CreateTexture(nil, "ARTWORK")
+    icon:SetTexture("Interface\\AddOns\\PandaQuest\\Textures\\icon")
+    icon:SetSize(18, 18)
+    icon:SetPoint("CENTER")
+    if icon.SetTexCoord then icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
     control:SetScript("OnClick", toggleWindow)
+    control:SetScript("OnEnter", function(self)
+        if not GameTooltip then return end
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
+        GameTooltip:SetText(L["Toggle PandaQuest"], 1, 0.82, 0)
+        GameTooltip:Show()
+    end)
+    control:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
     button = control
 end
 
@@ -156,7 +172,7 @@ function M.BuildOptions()
             get = function() return settings().hover ~= false end,
             set = function(_, value) settings().hover = value and true or false; M.ApplySettings() end },
         worldMapButton = { type = "toggle", order = 3, width = "full", name = L["World-map button"],
-            desc = L["Adds a PandaQuest button to the world map."],
+            desc = L["Off by default; adds a PandaQuest button to the world map."],
             get = function() return settings().worldMapButton ~= false end,
             set = function(_, value) settings().worldMapButton = value and true or false; M.ApplySettings() end },
         layersHeader = { type = "header", order = 10, name = L["Map layers"] },

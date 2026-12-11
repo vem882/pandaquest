@@ -994,6 +994,7 @@ L["Maximum landmarks"] = true
 L["How many named landmarks this profile keeps (20 to 200)."] = true
 L["Clear all landmarks"] = true
 L["Decline"] = true
+L["Off by default; adds a PandaQuest button to the world map."] = true
 
 L["Quest log order"] = true
 L["Sort by level"] = true
