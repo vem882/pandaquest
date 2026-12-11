@@ -225,6 +225,8 @@ for _, name in ipairs(ns.OPTIONAL_MODULES) do
     ns.DEFAULTS.profile.modules[name] = true
     OPTIONAL[name] = true
 end
+-- The client's own tracker (right) stays: the standalone PandaQuest window (left) is opt-in now.
+ns.DEFAULTS.profile.modules.QuestTracker = false
 
 --- ns.IsModuleWanted(name) -> bool. False only for an optional module the profile switched off; true
 -- for everything else, and before AceDB exists. Module code asks this ("has the player switched me
