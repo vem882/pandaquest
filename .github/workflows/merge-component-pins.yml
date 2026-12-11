@@ -8,6 +8,7 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  actions: write
 
 jobs:
   merge:
@@ -29,3 +30,15 @@ jobs:
           pr_number="$(gh pr list --repo "$REPOSITORY" --head codex/component-pins --base main --state open --json number,headRefOid | jq -r --arg sha "$HEAD_SHA" '.[] | select(.headRefOid == $sha) | .number')"
           test -n "$pr_number"
           gh pr merge "$pr_number" --repo "$REPOSITORY" --squash --delete-branch --match-head-commit "$HEAD_SHA"
+
+      # Pushes made with GITHUB_TOKEN do not trigger other workflows, so the
+      # squash merge above would not start Release on its own. Dispatch it here.
+      - name: Dispatch Release for the merged component pins
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          echo "Dispatching Release on main in ${REPOSITORY} for the merged component pins"
+          gh workflow run release.yml -R "$REPOSITORY" --ref main

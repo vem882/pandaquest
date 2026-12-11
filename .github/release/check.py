@@ -758,7 +758,11 @@ class CurseForgeReadiness(unittest.TestCase):
         build_and_release, upload = release.split("\n  curseforge:\n")
         self.assertNotIn("CF_API_TOKEN", build_and_release)
         self.assertIn("needs: [build, release]", upload)
-        self.assertIn("github.event_name == 'push' && github.ref == 'refs/heads/main'", upload)
+        # A dispatch on main must upload too: GITHUB_TOKEN merges of component pins cannot trigger
+        # push workflows, so merge-component-pins.yml dispatches Release explicitly after a merge.
+        self.assertIn("github.ref == 'refs/heads/main'", upload)
+        self.assertIn("github.event_name == 'push'", upload)
+        self.assertIn("github.event_name == 'workflow_dispatch'", upload)
         self.assertIn("uses: ./.github/workflows/publish-curseforge.yml", upload)
         self.assertIn("release_tag: ${{ needs.build.outputs.tag }}", upload)
 

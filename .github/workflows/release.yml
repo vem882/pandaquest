@@ -387,7 +387,9 @@ jobs:
   curseforge:
     name: publish the checked package to CurseForge
     needs: [build, release]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     permissions:
       contents: write
     uses: ./.github/workflows/publish-curseforge.yml
