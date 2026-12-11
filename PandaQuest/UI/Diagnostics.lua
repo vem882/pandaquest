@@ -14,9 +14,11 @@ local type, pairs, ipairs, tostring, tonumber, pcall, format = type, pairs, ipai
 local floor = math.floor
 local sort, concat, unpack = table.sort, table.concat, unpack
 
-local function T(key)
+-- T is indexed as T["Key"] throughout this file, so it must be a table, not a function. The
+-- metatable resolves every key through the locale and falls back to the key itself.
+local T = setmetatable({}, { __index = function(_, key)
     return (L and L[key]) or key
-end
+end })
 
 -- One clock for every measurement: Compat already owns the high-resolution fallback, so no client
 -- API is called directly here.
