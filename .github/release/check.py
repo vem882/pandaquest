@@ -51,6 +51,7 @@ import games
 # The checks that run the addon's Lua (Core/Game.lua, the saved-variable fixtures) need lupa, which a
 # GitHub-hosted runner does not have; there they report themselves skipped. See lua_checks.py.
 from lua_checks import AceDBKeepsTheTag, GameDetection, TheDatabaseCheck, TheSavedVariables  # noqa: F401
+from lookup_checks import LocalizedLookups  # noqa: F401
 from objectives_checks import DescriptorClaims  # noqa: F401
 from waypoint_checks import PinpointRange, TheWayOwner, WayParser  # noqa: F401
 

@@ -1,3 +1,7 @@
+0.2.1480
+- fix - AutoQuest and Diagnostics indexed a function as a translation table, breaking their pages.
+  - labels now resolve through a real lookup table again.
+
 0.2.1477
 - tracker - the client's own tracker on the right stays; PandaQuest's standalone window is opt-in.
   - existing profiles are switched once, and the option to re-enable it remains in Settings.

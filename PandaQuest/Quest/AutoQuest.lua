@@ -19,9 +19,11 @@ local type, pairs, tonumber, tostring, pcall = type, pairs, tonumber, tostring, 
 local format, gmatch = string.format, string.gmatch
 local tremove, concat = table.remove, table.concat
 
-local function T(key)
+-- T is an index, not a call: every label in this file reads T["Key"]. A plain function cannot be
+-- indexed, so T is a table that resolves unknown keys through the locale (and falls back to the key).
+local T = setmetatable({}, { __index = function(_, key)
     return (L and L[key]) or key
-end
+end })
 
 local KIND_LABEL = { normal = "Normal", dungeon = "Dungeon", group = "Group", event = "Event" }
 
