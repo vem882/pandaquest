@@ -707,10 +707,83 @@ function M.Apply()
     M.Refresh()
 end
 
+---------------------------------------------------------------------------
+-- Blizzard's own tracker: hide it while this window is the active tracker.
+---------------------------------------------------------------------------
+-- The frame differs by client (Core/Game.lua): ObjectiveTrackerFrame in Forever, WatchFrame in MoP,
+-- QuestWatchFrame in Era and TBC, each paired with its own layout function. Hooking that function
+-- re-hides the frame after a layout pass, so Blizzard cannot bring the second tracker back. The
+-- frame's original shown state is latched once, before the first hide: disabling the module restores
+-- the tracker only when it was shown to begin with.
+local legacyFrame, legacyUpdate, legacyWasShown, legacyHooked
+
+local function findLegacyTracker()
+    local candidates = {
+        { "ObjectiveTrackerFrame", "ObjectiveTracker_Update" },
+        { "WatchFrame", "WatchFrame_Update" },
+        { "QuestWatchFrame", "QuestWatch_Update" },
+    }
+    for i = 1, #candidates do
+        local frame = _G[candidates[i][1]]
+        if frame and type(frame.Hide) == "function" and type(frame.Show) == "function"
+            and type(frame.IsShown) == "function" then
+            return frame, candidates[i][2]
+        end
+    end
+end
+
+-- A layout hook can fire in combat, where Show/Hide on the protected frame is refused. Defer the hide
+-- to the regen handler and read the predicate again in the callback, not when it was queued.
+local function hideLegacy()
+    if not M.ShouldSuppressLegacyTracker() then return end
+    local frame = legacyFrame
+    if not frame or not frame:IsShown() then return end
+    if inCombat() then
+        defer(function()
+            if M.ShouldSuppressLegacyTracker() and frame:IsShown() then frame:Hide() end
+        end)
+    else
+        frame:Hide()
+    end
+end
+
+local function syncLegacyTracker()
+    if not legacyFrame then legacyFrame, legacyUpdate = findLegacyTracker() end
+    local frame = legacyFrame
+    if not frame then return end
+    if legacyWasShown == nil then legacyWasShown = frame:IsShown() and true or false end
+
+    if not legacyHooked and type(hooksecurefunc) == "function" then
+        if legacyUpdate and type(_G[legacyUpdate]) == "function" then
+            hooksecurefunc(legacyUpdate, hideLegacy)
+        elseif type(frame.Update) == "function" then
+            hooksecurefunc(frame, "Update", hideLegacy)
+        end
+        legacyHooked = true
+    end
+
+    if M.ShouldSuppressLegacyTracker() then
+        hideLegacy()
+    elseif legacyWasShown and not frame:IsShown() then
+        frame:Show()
+    end
+end
+
+local function requestLegacySync()
+    if inCombat() then
+        -- The Show/Hide below is deferred to the same regen handler as our own frame work;
+        -- syncLegacyTracker re-reads the predicate once the queue drains.
+        defer(syncLegacyTracker)
+        return
+    end
+    syncLegacyTracker()
+end
+
 local function onSetting(_, path)
     if type(path) ~= "string" then return end
     if path == "modules.QuestTracker" then
         if ns.IsModuleWanted("QuestTracker") then M.Apply() else M.Hide() end
+        requestLegacySync()
     elseif path == "questTracker" or path:sub(1, 13) == "questTracker." then
         M.Apply()
     end
@@ -745,6 +818,7 @@ function M:OnEnable()
     currentSuper = superTrackGet()
     M.Apply()
     setShown(true)
+    requestLegacySync()
 end
 
 function M:OnDisable()
@@ -753,11 +827,13 @@ function M:OnDisable()
     if ns.Thread and ns.Thread.Cancel and ns.Thread.IsRunning and ns.Thread.IsRunning(refreshHandle) then
         ns.Thread.Cancel(refreshHandle)
     end
+    requestLegacySync()
 end
 
 function M.OnProfileChanged()
     currentSuper = superTrackGet()
     M.Apply()
+    requestLegacySync()
 end
 
 function M.BuildOptions()

@@ -941,8 +941,8 @@ local T = {
         "Nuoli seuraavaan tavoitteeseen, tehtävämerkit kartalla ja minikartalla, keräyspaikat uudelleensyntymisajastimineen.",
     ["Flight times, archaeology and profession tools, and a page for every quest."] =
         "Lentoajat, arkeologia- ja ammattityökalut sekä sivu jokaiselle tehtävälle.",
-    ["Type /pq to open this window. Quests lists every quest in the database; Options holds every setting."] =
-        "Kirjoita /pq avataksesi tämän ikkunan. Tehtävät listaa kaikki tietokannan tehtävät; Asetuksissa on jokainen asetus.",
+    ["Type /pq to open this window. Quests lists every quest in the database; the gear opens Settings with every setting."] =
+        "Kirjoita /pq avataksesi tämän ikkunan. Tehtävät listaa kaikki tietokannan tehtävät; hammasratas avaa Asetukset, jossa on jokainen asetus.",
     ["Everything works without any of them."] =
         "Kaikki toimii ilman niitäkin.",
     ["The PandaQuest portal"] =

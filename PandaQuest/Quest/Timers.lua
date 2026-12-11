@@ -15,12 +15,21 @@ ns.QuestTimers = M
 local DEFAULTS = {
     showTimers = true, warnAt = 30,
     point = "BOTTOMLEFT", relPoint = "BOTTOMLEFT", x = 24, y = 220,
+    -- Appearance: every literal that used to be fixed in the frame builders is a profile value now,
+    -- so the Settings window can change it and Reset Settings restores it.
+    scale = 1, alpha = 0.8, width = 190, fontSize = 10, rowSpacing = 16, maxRows = 10,
+    labelChars = 18,
+    normalColor = { 0.843, 0.902, 1.0 },
+    warnColor = { 1.0, 0.816, 0.373 },
+    criticalColor = { 1.0, 0.420, 0.420 },
+    backdropColor = { 0.05, 0.06, 0.08, 0.8 },
     stopwatch = { point = "CENTER", relPoint = "CENTER", x = 240, y = 180, elapsed = 0 },
+    stopwatchScale = 1, stopwatchWidth = 150, stopwatchFontSize = 16,
 }
 ns.DEFAULTS.profile.questTimers = ns.DEFAULTS.profile.questTimers or DEFAULTS
 
 local type, tonumber, pairs, format = type, tonumber, pairs, string.format
-local floor, max = math.floor, math.max
+local floor, max, min = math.floor, math.max, math.min
 local Log, Util = ns.Log, ns.Util
 local timers = {}                       -- questID -> { questID, label, seconds, expiresAt, source }
 local timerRows = {}
@@ -29,7 +38,6 @@ local visible, stopVisible = false, false
 local running, startedAt, elapsed = false, 0, 0
 local deferred, pendingRefresh, lastDraw = {}, false, 0
 local generation, refreshHandle = 0, nil
-local MAX_ROWS = 10
 
 -- Compat.NowMs is the addon's high resolution clock where the client offers one; both the countdown
 -- interpolation and the stopwatch read it through this one helper (no GetTimePreciseSec anywhere).
@@ -54,6 +62,27 @@ local function setting(key)
     local value = profile()[key]
     if value == nil then return DEFAULTS[key] end
     return value
+end
+
+local function numberSetting(key)
+    return tonumber(setting(key)) or DEFAULTS[key]
+end
+
+local function colorSetting(key)
+    local c = setting(key) or DEFAULTS[key]
+    return c[1] or c.r or 0, c[2] or c.g or 0, c[3] or c.b or 0, c[4] or c.a or 1
+end
+
+local function colorCode(key)
+    local r, g, b = colorSetting(key)
+    local function byte(v) return floor(max(0, min(1, v)) * 255 + 0.5) end
+    return format("|cff%02x%02x%02x", byte(r), byte(g), byte(b))
+end
+
+local function setFontSize(fontString, size)
+    if not fontString then return end
+    local font, _, flags = fontString:GetFont()
+    if font then fontString:SetFont(font, size or 10, flags or "") end
 end
 
 local function defer(fn)
@@ -149,10 +178,10 @@ function M.GetAll()
 end
 
 local function colored(seconds, text)
-    local warn = tonumber(setting("warnAt")) or 30
-    if seconds <= 10 then return "|cffff6b6b" .. text .. "|r" end
-    if seconds <= warn or seconds <= 30 then return "|cffffd05f" .. text .. "|r" end
-    return "|cffd7e6ff" .. text .. "|r"
+    local warn = numberSetting("warnAt")
+    if seconds <= 10 then return colorCode("criticalColor") .. text .. "|r" end
+    if seconds <= warn then return colorCode("warnColor") .. text .. "|r" end
+    return colorCode("normalColor") .. text .. "|r"
 end
 
 ---------------------------------------------------------------------------
@@ -192,25 +221,30 @@ local function drawTimers()
     local ids = {}
     for id in pairs(timers) do ids[#ids + 1] = id end
     table.sort(ids)
-    local count = 0
+    local count, limitRows = 0, floor(numberSetting("maxRows"))
+    local spacing = numberSetting("rowSpacing")
     for i = 1, #ids do
         local entry = M.Get(ids[i])
         if entry and entry.seconds > 0 then
             count = count + 1
-            if count > MAX_ROWS then break end
+            if count > limitRows then break end
             local row = timerRow(count)
-            local label = Util and type(Util.Truncate) == "function" and Util.Truncate(entry.label, 18)
-                or entry.label
+            local label = Util and type(Util.Truncate) == "function"
+                and Util.Truncate(entry.label, floor(numberSetting("labelChars"))) or entry.label
             local timeText = Util and type(Util.FormatTime) == "function"
                 and Util.FormatTime(floor(entry.seconds)) or (floor(entry.seconds) .. " s")
             row:SetText(format("%s  %s", tostring(label), colored(entry.seconds, timeText)))
-            row:SetPoint("TOPLEFT", timerFrame, "TOPLEFT", 6, -22 - (count - 1) * 16)
+            row:SetPoint("TOPLEFT", timerFrame, "TOPLEFT", 6, -22 - (count - 1) * spacing)
+            setFontSize(row, numberSetting("fontSize"))
             row:Show()
         end
     end
     for i = count + 1, #timerRows do timerRows[i]:Hide() end
-    if timerTitle then timerTitle:SetText(L["Quest timers"]) end
-    timerFrame:SetHeight(max(28, 26 + count * 16))
+    if timerTitle then
+        timerTitle:SetText(L["Quest timers"])
+        setFontSize(timerTitle, numberSetting("fontSize"))
+    end
+    timerFrame:SetHeight(max(28, 26 + count * spacing))
 end
 
 local function ensureTimerFrame()
@@ -219,17 +253,20 @@ local function ensureTimerFrame()
     timerFrame = _G.CreateFrame("Frame", "PandaQuestQuestTimers", _G.UIParent)
     if timerFrame.SetFrameStrata then timerFrame:SetFrameStrata("MEDIUM") end
     if timerFrame.SetClampedToScreen then timerFrame:SetClampedToScreen(true) end
-    timerFrame:SetSize(190, 28)
+    timerFrame:SetSize(numberSetting("width"), 28)
+    timerFrame:SetScale(numberSetting("scale"))
     timerFrame:SetMovable(true)
     timerFrame:EnableMouse(true)
     if timerFrame.RegisterForDrag then timerFrame:RegisterForDrag("LeftButton") end
     local background = timerFrame:CreateTexture(nil, "BACKGROUND")
     background:SetAllPoints(timerFrame)
     background:SetTexture("Interface\\ChatFrame\\ChatFrameBackground")
-    background:SetVertexColor(0.05, 0.06, 0.08, 0.8)
+    background:SetVertexColor(colorSetting("backdropColor"))
+    timerFrame.bg = background
     timerTitle = timerFrame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     timerTitle:SetPoint("TOPLEFT", timerFrame, "TOPLEFT", 6, -4)
     timerTitle:SetText(L["Quest timers"])
+    setFontSize(timerTitle, numberSetting("fontSize"))
     timerFrame:SetScript("OnDragStart", function(self)
         if inCombat() then return end
         self:StartMoving()
@@ -326,19 +363,23 @@ local function ensureStopwatch()
     stopFrame = _G.CreateFrame("Frame", "PandaQuestStopwatch", _G.UIParent)
     if stopFrame.SetFrameStrata then stopFrame:SetFrameStrata("MEDIUM") end
     if stopFrame.SetClampedToScreen then stopFrame:SetClampedToScreen(true) end
-    stopFrame:SetSize(150, 54)
+    stopFrame:SetSize(numberSetting("stopwatchWidth"), 54)
+    stopFrame:SetScale(numberSetting("stopwatchScale"))
     stopFrame:SetMovable(true)
     stopFrame:EnableMouse(true)
     if stopFrame.RegisterForDrag then stopFrame:RegisterForDrag("LeftButton") end
     local background = stopFrame:CreateTexture(nil, "BACKGROUND")
     background:SetAllPoints(stopFrame)
     background:SetTexture("Interface\\ChatFrame\\ChatFrameBackground")
-    background:SetVertexColor(0.05, 0.06, 0.08, 0.88)
+    background:SetVertexColor(colorSetting("backdropColor"))
+    stopFrame.bg = background
     local label = stopFrame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     label:SetPoint("TOPLEFT", stopFrame, "TOPLEFT", 6, -3)
     label:SetText(L["Stopwatch"])
+    setFontSize(label, numberSetting("fontSize"))
     stopText = stopFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
     stopText:SetPoint("TOPLEFT", stopFrame, "TOPLEFT", 6, -17)
+    setFontSize(stopText, numberSetting("stopwatchFontSize"))
     local function makeButton(name, text, x, action)
         local button = _G.CreateFrame("Button", nil, stopFrame)
         button:SetSize(40, 16)
@@ -346,6 +387,7 @@ local function ensureStopwatch()
         local buttonText = button:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         buttonText:SetPoint("CENTER", button, "CENTER", 0, 0)
         buttonText:SetText(text)
+        setFontSize(buttonText, numberSetting("fontSize"))
         button:SetScript("OnClick", function()
             if action == "toggle" then
                 if running then M.Stop() else M.Start() end
@@ -374,6 +416,27 @@ local function ensureStopwatch()
     stopFrame:Hide()
     M.stopFrame = stopFrame
     return stopFrame
+end
+
+--- ApplyAppearance(): push every appearance setting into the frames that exist. Creation also reads
+-- the settings, so this is only needed after a change; combat requests wait for the regen event.
+function M.ApplyAppearance()
+    if inCombat() then defer(M.ApplyAppearance); return end
+    if timerFrame then
+        timerFrame:SetScale(numberSetting("scale"))
+        timerFrame:SetWidth(numberSetting("width"))
+        if timerFrame.bg then timerFrame.bg:SetVertexColor(colorSetting("backdropColor")) end
+        setFontSize(timerTitle, numberSetting("fontSize"))
+    end
+    for i = 1, #timerRows do setFontSize(timerRows[i], numberSetting("fontSize")) end
+    if stopFrame then
+        stopFrame:SetScale(numberSetting("stopwatchScale"))
+        stopFrame:SetWidth(numberSetting("stopwatchWidth"))
+        if stopFrame.bg then stopFrame.bg:SetVertexColor(colorSetting("backdropColor")) end
+        setFontSize(stopText, numberSetting("stopwatchFontSize"))
+    end
+    drawTimers()
+    drawStopwatch()
 end
 
 local function setStopwatchShown(state)
@@ -455,7 +518,12 @@ end
 local function onSetting(_, path)
     if type(path) ~= "string" then return end
     if path == "questTimers" or path:sub(1, 12) == "questTimers." then
-        if setting("showTimers") == false then M.Hide() end
+        M.ApplyAppearance()
+        if setting("showTimers") == false then
+            M.Hide()
+        elseif ns.IsModuleWanted("QuestTimers") and not visible then
+            M.Show()
+        end
         M.Refresh()
     end
 end
@@ -481,6 +549,7 @@ function M:OnEnable()
         Compat.RegisterEvent(self, "QUEST_LOG_UPDATE", function() M.Refresh() end)
     end
     if setting("showTimers") ~= false then setShown(true) end
+    M.ApplyAppearance()
     M.Refresh()
 end
 
@@ -498,11 +567,28 @@ function M.OnProfileChanged()
     applyPosition(timerFrame, "", setting("point"), setting("relPoint"), setting("x"), setting("y"))
     local store = profile().stopwatch
     applyPosition(stopFrame, "stop", store.point, store.relPoint, store.x, store.y)
+    M.ApplyAppearance()
     M.Refresh()
 end
 
 function M.BuildOptions()
     local function off() return not ns.IsModuleWanted("QuestTimers") end
+    local function range(order, key, name, desc, minValue, maxValue, step)
+        return { type = "range", order = order, name = name, desc = desc, min = minValue,
+            max = maxValue, step = step, disabled = off, arg = "questTimers." .. key,
+            get = function() return numberSetting(key) end,
+            set = function(_, value) setSetting(key, value) end }
+    end
+    local function color(order, key, name, desc)
+        return { type = "color", order = order, name = name, desc = desc, disabled = off,
+            arg = "questTimers." .. key,
+            get = function() return colorSetting(key) end,
+            set = function(_, r, g, b, a)
+                -- A new table: Options.Set compares by reference, so mutating the old one would
+                -- look like no change and no PQ_SETTING_CHANGED would reach ApplyAppearance.
+                setSetting(key, { r, g, b, a })
+            end }
+    end
     return {
         type = "group", order = 4.2, name = L["Quest timers"], args = {
             enabled = { type = "toggle", order = 1, width = "full", name = L["Show quest timers"],
@@ -512,18 +598,47 @@ function M.BuildOptions()
                     if Options and Options.Set then Options.Set("modules.QuestTimers", value and true or false) end
                 end },
             showTimers = { type = "toggle", order = 2, width = "full", name = L["Show the timer rows"],
-                disabled = off, get = function() return setting("showTimers") ~= false end,
+                disabled = off, arg = "questTimers.showTimers",
+                get = function() return setting("showTimers") ~= false end,
                 set = function(_, value) setSetting("showTimers", value and true or false) end },
             warnAt = { type = "range", order = 3, name = L["Warn at (seconds)"], min = 5, max = 60,
-                step = 1, disabled = off, desc = L["The countdown turns yellow at this point and red at ten seconds."],
-                get = function() return tonumber(setting("warnAt")) or 30 end,
+                step = 1, disabled = off, arg = "questTimers.warnAt",
+                desc = L["The countdown turns yellow at this point and red at ten seconds."],
+                get = function() return numberSetting("warnAt") end,
                 set = function(_, value) setSetting("warnAt", value) end },
             timerPosition = { type = "execute", order = 4, name = L["Reset the timer position"],
                 disabled = off, func = function() resetPositions() end },
-            stopHeader = { type = "header", order = 10, name = L["Stopwatch"] },
-            stopwatch = { type = "execute", order = 11, name = L["Show / hide the stopwatch"],
+
+            lookHeader = { type = "header", order = 10, name = L["Timer appearance"] },
+            scale = range(11, "scale", L["Frame scale"], L["The size of the countdown frame."],
+                0.6, 1.6, 0.05),
+            width = range(12, "width", L["Frame width"], L["The width of the countdown frame."],
+                120, 360, 2),
+            alpha = range(13, "alpha", L["Frame opacity"], L["How see-through the frame is."],
+                0.2, 1, 0.05),
+            fontSize = range(14, "fontSize", L["Text size"], L["The size of the timer text."],
+                8, 20, 1),
+            rowSpacing = range(15, "rowSpacing", L["Row spacing"], L["The space between timer rows."],
+                12, 30, 1),
+            maxRows = range(16, "maxRows", L["Maximum rows"], L["How many timers can be shown at once."],
+                1, 20, 1),
+            labelChars = range(17, "labelChars", L["Name length"], L["How much of a quest name a row shows."],
+                8, 40, 1),
+            normalColor = color(18, "normalColor", L["Normal colour"], L["Colour when there is time left."]),
+            warnColor = color(19, "warnColor", L["Warning colour"], L["Colour near the warning threshold."]),
+            criticalColor = color(20, "criticalColor", L["Critical colour"], L["Colour in the last ten seconds."]),
+            backdropColor = color(21, "backdropColor", L["Frame background"], L["The frame's background colour and opacity."]),
+
+            stopHeader = { type = "header", order = 30, name = L["Stopwatch"] },
+            stopwatch = { type = "execute", order = 31, name = L["Show / hide the stopwatch"],
                 func = function() M.ToggleStopwatch() end },
-            stopPosition = { type = "execute", order = 12, name = L["Reset the stopwatch position"],
+            stopScale = range(32, "stopwatchScale", L["Stopwatch scale"],
+                L["The size of the stopwatch frame."], 0.6, 2, 0.05),
+            stopWidth = range(33, "stopwatchWidth", L["Stopwatch width"],
+                L["The width of the stopwatch frame."], 100, 320, 2),
+            stopFontSize = range(34, "stopwatchFontSize", L["Stopwatch text size"],
+                L["The size of the stopwatch clock."], 10, 28, 1),
+            stopPosition = { type = "execute", order = 35, name = L["Reset the stopwatch position"],
                 func = function() resetPositions() end },
         },
     }
