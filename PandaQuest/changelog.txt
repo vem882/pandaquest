@@ -1,4 +1,11 @@
 0.2.1336
+- ui - one quest tracker: the standalone right-hand window replaces the Blizzard one.
+  - the gear and the icon tab are the only ways to open the window.
+- ui - top tabs are WoW icons with tooltips; About & Help moved into Settings.
+  - Performance appears only when debug logging is on.
+- timers - every appearance value (scale, width, opacity, fonts, spacing, colours) is a setting.
+  - the stopwatch follows the same settings; reset and live apply work for all of them.
+- landmarks - the tab shows the full list, notes, pending offers and add/remove/share buttons.
 - party - opt-in addon messages share quest progress, landmark offers and revision changes.
 
 - tracker - optional standalone quest tracker with sorting, fading, collapsing and super tracking.

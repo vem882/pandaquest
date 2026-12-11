@@ -1,14 +1,15 @@
 -- UI/MainWindow.lua: PandaQuest's one window. `/pq` (and the minimap button) opens it.
 --
 -- The window is the quest browser's frame (UI/QuestBrowser.lua), dressed: a round logo over its top
--- left corner, the title in gold, and tabs along the top -- Quests (the browser, the default), Status,
--- Options, About & Help and Performance -- with the close X at the right. Every tab but Quests is a page
--- of the options table in UI/Options.lua drawn by UI/OptionsRenderer.lua, so the window, the game's
--- Settings panel and `/pq config` all read one definition.
+-- left corner, the title in gold, and ICON tabs along the top -- Quests (the browser, the default),
+-- Status, Performance (only in debug mode) and the extension tabs -- with the gear and close X at the
+-- right. The gear opens Settings, which is the former Options tab: its button is hidden so there is
+-- only one way in. Every tab but Quests is a page of the options table in UI/Options.lua drawn by
+-- UI/OptionsRenderer.lua, so the window, the game's Settings panel and `/pq config` read one definition.
 --
--- Options: a category list on the left (with an icon each and a search box over every setting), the
--- category on the right with a Reset Settings button, sub-tabs where it has several groups, and the
--- settings as rows.
+-- Settings: a category list on the left (with an icon each and a search box over every setting), the
+-- category on the right with a Reset Settings button, sub-tabs where it has several groups (About &
+-- Help lives there), and the settings as rows.
 --
 -- The window is built the first time it is opened, each page the first time its tab is chosen, and only
 -- the rows on screen exist (the renderer pools them). It can be moved and resized; its place, size and
@@ -41,12 +42,36 @@ local LEFT_W = 214                      -- the Options tab's category column
 local CATEGORY_H = 28
 local SCALE_MIN, SCALE_MAX = 0.6, 1.4
 
+-- WoW's own inventory icons, one per tab. A tab button shows the icon and puts the name in its
+-- tooltip; the name is still kept for the window title and for accessibility. `visible` is checked
+-- whenever the tabs are laid out, so Performance can appear only when debug logging is on.
+local TAB_ICONS = {
+    quests = "Interface\\Icons\\INV_Misc_Book_09",
+    status = "Interface\\Icons\\INV_Misc_Chart_02",
+    options = "Interface\\Icons\\INV_Misc_Gear_01",
+    performance = "Interface\\Icons\\INV_Misc_StopWatch_03",
+    about = "Interface\\Icons\\INV_Misc_QuestionMark",
+    journal = "Interface\\Icons\\INV_Misc_Book_11",
+    notes = "Interface\\Icons\\INV_Scroll_03",
+    landmarks = "Interface\\Icons\\INV_Misc_Map_01",
+    dailies = "Interface\\Icons\\INV_Misc_Coin_01",
+    auction = "Interface\\Icons\\INV_Misc_Coin_05",
+}
+
+local function debugVisible()
+    local Options = ns.Options
+    local level = Options and Options.GetValue and Options.GetValue("debug.level") or
+        (ns.PQ and ns.PQ.db and ns.PQ.db.profile and ns.PQ.db.profile.debug
+         and ns.PQ.db.profile.debug.level) or 0
+    return (tonumber(level) or 0) >= 3
+end
+
 M.TABS = {
     { key = "quests", name = L["Quests"] },
     { key = "status", name = L["Status"] },
-    { key = "options", name = L["Options"] },
-    { key = "about", name = L["About & Help"] },
-    { key = "performance", name = L["Performance"] },
+    -- The header gear opens this page; showing a second Settings/Options button was redundant.
+    { key = "options", name = L["Settings"], hidden = true },
+    { key = "performance", name = L["Performance"], visible = debugVisible },
 }
 
 local frame, widgets                    -- the quest browser's frame and widget table, once decorated
@@ -128,29 +153,50 @@ local function newPanel()
     return panel
 end
 
-local function tabButton(parent, label, width, height)
+--- tabButton(parent, label, width[, height[, icon[, tooltip]]]): the OPTIONS sub-tabs pass only text;
+-- the window's top tabs pass an icon, which replaces the label and puts its name in a tooltip.
+local function tabButton(parent, label, width, height, icon, tooltip)
     local b = R.FlatButton(parent, width, height)
     b.underline = R.Bar(b, "ARTWORK", GOLD, 1)
     b.underline:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 2, 0)
     b.underline:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -2, 0)
     b.underline:SetHeight(2)
     b.underline:Hide()
-    b.text:SetText(label)
+    if icon then
+        b.icon = b:CreateTexture(nil, "ARTWORK")
+        b.icon:SetTexture(icon)
+        b.icon:SetSize(height - 2, height - 2)
+        b.icon:SetPoint("CENTER")
+        if b.icon.SetTexCoord then b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+        b.text:Hide()
+        b.tooltip = tooltip or label
+        b:SetScript("OnEnter", function(self)
+            if not GameTooltip then return end
+            GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
+            GameTooltip:SetText(self.tooltip, GOLD[1], GOLD[2], GOLD[3])
+            GameTooltip:Show()
+        end)
+        b:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+    else
+        b.text:SetText(label)
+    end
     b.SetSelected = function(self, on)
         if on then
             self.underline:Show()
-            self.text:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
+            if self.icon then self.icon:SetVertexColor(1, 1, 1)
+            else self.text:SetTextColor(GOLD[1], GOLD[2], GOLD[3]) end
             R.Paint(self.bg, SELECTED)
         else
             self.underline:Hide()
-            self.text:SetTextColor(1, 1, 1)
+            if self.icon then self.icon:SetVertexColor(0.75, 0.75, 0.75)
+            else self.text:SetTextColor(1, 1, 1) end
             R.Paint(self.bg, { 0.14, 0.14, 0.17, 0.95 })
         end
     end
     return b
 end
 
--- A page that is one group of the options table: Status, About & Help, Performance.
+-- A page that is one group of the options table: Status, Performance.
 local function buildPage(key)
     local panel = newPanel()
     local view = R.New(panel, appName())
@@ -370,27 +416,69 @@ end
 
 local builders = {
     status = function() return buildPage("status") end,
-    about = function() return buildPage("about") end,
     performance = function() return buildPage("performance") end,
     options = buildOptions,
 }
 
--- RegisterTab lets optional PandaQuest components add a first-class page to
--- this window.  The builder receives a correctly sized content panel.
-function M.RegisterTab(key, name, build)
+-- RegisterTab lets optional PandaQuest components add an icon-tabbed page to this window. The
+-- builder receives a correctly sized content panel. `opts` is optional `{ icon = ..., visible = fn }`;
+-- without an icon the tab falls back to TAB_ICONS[key].
+function M.RegisterTab(key, name, build, opts)
     if type(key) ~= "string" or type(name) ~= "string" or type(build) ~= "function" then return false end
     for _, tab in ipairs(M.TABS) do if tab.key == key then return false end end
     if frame then return false end -- extensions register while their TOC is loading
-    M.TABS[#M.TABS + 1] = { key = key, name = name }
+    local tab = { key = key, name = name }
+    if type(opts) == "table" then
+        tab.icon, tab.visible, tab.hidden = opts.icon, opts.visible, opts.hidden
+    end
+    M.TABS[#M.TABS + 1] = tab
     builders[key] = function() return build(newPanel()) end
     return true
+end
+
+local function isTabVisible(tab)
+    if tab.hidden then return false end
+    if type(tab.visible) ~= "function" then return true end
+    local ok, shown = pcall(tab.visible)
+    return ok and shown and true or false
+end
+
+--- RefreshTabs(): show the tabs that are available now and re-anchor them left of the gear/close.
+-- Performance is gated on debug mode, so this runs when that setting (or the profile) changes.
+function M.RefreshTabs()
+    if not frame then return end
+    for _, tab in ipairs(M.TABS) do
+        local b = tabs[tab.key]
+        if b then
+            if isTabVisible(tab) then b:Show() else b:Hide() end
+        end
+    end
+    local anchor = widgets.settings or widgets.close
+    for i = #M.TABS, 1, -1 do
+        local tab = M.TABS[i]
+        local b = tabs[tab.key]
+        if b and b:IsShown() then
+            b:ClearAllPoints()
+            b:SetPoint("TOPRIGHT", anchor, "TOPLEFT", -4, 1)
+            anchor = b
+        end
+    end
+    for _, tab in ipairs(M.TABS) do
+        if tab.key == current and not isTabVisible(tab) then M.SelectTab("quests") break end
+    end
 end
 
 --- SelectTab(key): one tab of the window; its page is built the first time.
 function M.SelectTab(key)
     if not frame then return false end
     local known = false
-    for _, tab in ipairs(M.TABS) do if tab.key == key then known = true end end
+    for _, tab in ipairs(M.TABS) do
+        -- A hidden tab (Settings, opened by the gear) is still a valid destination; only a tab whose
+        -- `visible` test is false (Performance outside debug mode) refuses to open.
+        if tab.key == key and not (type(tab.visible) == "function" and not isTabVisible(tab)) then
+            known = true
+        end
+    end
     if not known then key = "quests" end
     current = key
     if key ~= "quests" and not panels[key] then panels[key] = builders[key]() end
@@ -456,16 +544,14 @@ function M.Decorate(browserFrame, browserWidgets)
         if Browser and Browser.RefreshBetaLabel then Browser.RefreshBetaLabel() end
     end
 
-    -- tabs along the header, left of the Settings button
-    local anchor = widgets.settings or widgets.close
-    for i = #M.TABS, 1, -1 do
-        local tab = M.TABS[i]
-        local b = tabButton(frame, tab.name, TAB_W, TAB_H)
-        b:SetPoint("TOPRIGHT", anchor, "TOPLEFT", -4, 1)
+    -- icon tabs along the header, left of the gear and close buttons. RefreshTabs lays them out
+    -- (and hides the ones that are not available, such as Performance outside debug mode).
+    for _, tab in ipairs(M.TABS) do
+        local b = tabButton(frame, tab.name, TAB_W, TAB_H, tab.icon or TAB_ICONS[tab.key], tab.name)
         b:SetScript("OnClick", function() M.SelectTab(tab.key) end)
         tabs[tab.key] = b
-        anchor = b
     end
+    M.RefreshTabs()
 
     -- moving and resizing, remembered per profile
     frame:SetResizable(true)
@@ -497,5 +583,18 @@ end
 
 function M.OnProfileChanged()
     M.ApplyGeometry()
+    M.RefreshTabs()
     if panels.options and panels.options:IsVisible() then drawOptions() end
+end
+
+function M:OnEnable()
+    self:RegisterMessage("PQ_SETTING_CHANGED", function(_, path)
+        if path == "debug.level" or path == "debug" or path == "diagnostics.enableProfiling" then
+            M.RefreshTabs()
+        end
+    end)
+end
+
+function M:OnDisable()
+    self:UnregisterAllMessages()
 end

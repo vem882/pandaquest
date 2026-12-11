@@ -489,8 +489,10 @@ M.CATEGORIES = {
     { key = "navigation", name = L["Navigation"], icon = "Interface\\Icons\\INV_Misc_Map_01",
       groups = { "arrow", "nav", "tracker", "hidden", "questmobs" } },
     { key = "helpers", name = L["Quest helpers"], icon = "Interface\\Icons\\INV_Misc_Book_08",
-      groups = { "questTracker", "questTimers", "achievementTracker", "journal", "notes", "landmarks",
+      groups = { "questTracker", "achievementTracker", "journal", "notes", "landmarks",
                  "services", "stations", "dailyhubs", "iconOptions", "AutoQuest", "Diagnostics", "comms" } },
+    { key = "timers", name = L["Quest timers"], icon = "Interface\\Icons\\INV_Misc_StopWatch_03",
+      groups = { "questTimers" } },
     { key = "map", name = L["Map & Minimap"], icon = "Interface\\Icons\\INV_Misc_Map02", groups = { "map" } },
     { key = "tooltips", name = L["Tooltips"], icon = "Interface\\Icons\\INV_Misc_Note_01", groups = { "tooltips" } },
     { key = "flight", name = L["Flight"], icon = "Interface\\Icons\\Ability_Mount_Wyvern_01", groups = { "flight" } },
@@ -504,11 +506,13 @@ M.CATEGORIES = {
     { key = "modules", name = L["Modules"], icon = "Interface\\Icons\\INV_Misc_Gear_01", groups = { "modules" } },
     { key = "profiles", name = L["Profiles"], icon = "Interface\\Icons\\INV_Misc_Head_Human_01", groups = { "profiles" } },
     { key = "notes", name = L["Release notes"], icon = "Interface\\Icons\\INV_Scroll_05", groups = { "notes" } },
-    { key = "advanced", name = L["Advanced"], icon = "Interface\\Icons\\Trade_Engineering", groups = { "advanced", "tools" } },
+    -- About & Help is a sub-tab here, not a top-level tab: it is information, not a setting.
+    { key = "advanced", name = L["Advanced"], icon = "Interface\\Icons\\Trade_Engineering",
+      groups = { "advanced", "tools", "about" } },
 }
 
 --- The main window's top tabs that are pages of this table rather than option categories.
-M.TAB_GROUPS = { status = "status", about = "about", performance = "performance" }
+M.TAB_GROUPS = { status = "status", performance = "performance" }
 
 --- Categories() -> M.CATEGORIES plus "Other" for a group no category names (and no tab is).
 function M.Categories()
@@ -1015,7 +1019,7 @@ local function buildTable()
                             .. L["An arrow to your next objective, quest pins on the map and minimap, gathering nodes with respawn timers."]
                             .. " " .. L["Flight times, archaeology and profession tools, and a page for every quest."] },
                     how = { type = "description", order = 2,
-                        name = L["Type /pq to open this window. Quests lists every quest in the database; Options holds every setting."]
+                        name = L["Type /pq to open this window. Quests lists every quest in the database; the gear opens Settings with every setting."]
                             .. " " .. L["Everything works without any of them."] },
                     siteHeader = header(10, L["The PandaQuest portal"]),
                     site = { type = "description", order = 11,
@@ -1093,6 +1097,14 @@ local function buildTable()
                         end },
                     commandsHeader = header(30, L["Chat commands"]),
                     commands = { type = "description", order = 31, name = commandList },
+                    aboutHeader = header(40, L["About & Help"]),
+                    about = { type = "execute", order = 41, name = L["About & Help"],
+                        desc = L["Open the About & Help page inside these settings."],
+                        func = function()
+                            if ns.MainWindow and ns.MainWindow.Open then
+                                ns.MainWindow.Open("options", "about")
+                            end
+                        end },
                 },
             },
         },

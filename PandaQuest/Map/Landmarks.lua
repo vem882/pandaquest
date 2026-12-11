@@ -34,6 +34,11 @@ local offers, offerOrder, offerFrom, byGuid = {}, {}, {}, {}
 local receivedFrom, receivedOriginalId, sharedByMe = {}, {}, {}
 local noteSeq, selectedName = 0, nil
 
+-- The MainWindow panel is built once by MainWindow.SelectTab and cached there. Keep module-local
+-- handles on it so every data change can refresh an already-open tab instead of leaking a new panel.
+local landmarkPanel, panelRefresh, refreshPanel
+local tabRegistered = false
+
 -- Everything that arrives over a comm channel is untrusted text: never let it inject a chat
 -- hyperlink, a control character or an unbounded label into the UI.
 local function sanitizeLabel(value, fallback)
@@ -254,6 +259,7 @@ function M.Add(name, uiMapID, x, y, note, owner)
     list[#list + 1] = entry
     addPin(entry, false)
     Log.Print(L["Landmark added: %s"], name)
+    if refreshPanel then refreshPanel() end
     return entry
 end
 
@@ -269,6 +275,7 @@ function M.AddAtPlayer(name)
 end
 
 function M.Remove(name)
+    if inCombat() then Log.Print(L["Not possible in combat."]); return false end
     name = tostring(name or ""):lower()
     local list = landmarkList()
     if not list then return false end
@@ -282,6 +289,7 @@ function M.Remove(name)
             receivedFrom[entry.id], receivedOriginalId[entry.id], sharedByMe[entry.id] = nil, nil, nil
             if selectedName and selectedName:lower() == name then selectedName = nil end
             Log.Print(L["Landmark removed: %s"], label)
+            if refreshPanel then refreshPanel() end
             return true
         end
     end
@@ -311,6 +319,7 @@ function M.Clear()
     for i = #list, 1, -1 do list[i] = nil end
     selectedName = nil
     Log.Print(L["All landmarks removed."])
+    if refreshPanel then refreshPanel() end
     return true
 end
 
@@ -325,6 +334,7 @@ function M.ResetNotes()
     for i = #list, 1, -1 do list[i] = nil end
     byGuid, noteSeq = {}, 0
     Log.Print(L["Manual map notes cleared."])
+    if refreshPanel then refreshPanel() end
     return true
 end
 
@@ -441,6 +451,7 @@ local function onOffer(rawSender, payload)
             end
         end
     end
+    if refreshPanel then refreshPanel() end
 end
 
 local function onRevoke(rawSender, payload)
@@ -465,6 +476,7 @@ local function onRevoke(rawSender, payload)
         end
         if offerFrom[id] == sender then forgetOffer(id) end
     end
+    if refreshPanel then refreshPanel() end
 end
 
 -- A revived legacy "landmark" message is treated as an offer; no kind ever re-announces it.
@@ -481,6 +493,7 @@ function M.Accept(id)
     if added then
         receivedFrom[added.id], receivedOriginalId[added.id] = sender, id
     end
+    if refreshPanel then refreshPanel() end
     return added ~= nil
 end
 
@@ -489,6 +502,7 @@ function M.Decline(id)
     if not offers[id] then return false end
     forgetOffer(id)
     Log.Print(L["Landmark offer declined."])
+    if refreshPanel then refreshPanel() end
     return true
 end
 
@@ -530,7 +544,10 @@ local function onRosterUpdate()
     for id, sender in pairs(offerFrom) do
         if not members[tostring(sender):lower()] then forgetOffer(id); changed = true end
     end
-    if changed then Log.Print(L["Removed landmarks from players who left the group."]) end
+    if changed then
+        Log.Print(L["Removed landmarks from players who left the group."])
+        if refreshPanel then refreshPanel() end
+    end
 end
 
 ---------------------------------------------------------------------------
@@ -616,6 +633,7 @@ local function addNote(info, ui, x, y)
     byGuid[info.guid] = entry.id
     addPin(entry, true)
     Log.Print(L["Note added: %s"], info.name)
+    if refreshPanel then refreshPanel() end
     return entry
 end
 
@@ -669,8 +687,6 @@ end
 -- MainWindow tab
 ---------------------------------------------------------------------------
 
-local panelRefresh
-
 local function create(kind, parent, template)
     if type(_G.CreateFrame) ~= "function" then return nil end
     local ok, frame = pcall(_G.CreateFrame, kind, nil, parent, template)
@@ -680,75 +696,280 @@ local function create(kind, parent, template)
     return nil
 end
 
+local function frameWidth(frame, fallback)
+    if type(frame) ~= "table" and type(frame) ~= "userdata" then return fallback end
+    local ok, w = pcall(function() return frame:GetWidth() end)
+    if ok and tonumber(w) and w > 0 then return w end
+    return fallback
+end
+
+local function setWidth(frame, w)
+    if frame and type(frame.SetWidth) == "function" then frame:SetWidth(w) end
+end
+
+local function clearPoints(frame)
+    if frame and type(frame.ClearAllPoints) == "function" then frame:ClearAllPoints() end
+end
+
 local function buildPanel(panel)
-    if not panel then return end
+    if not panel then return nil end
+    landmarkPanel = panel
+    local pad, gap = 10, 4
+    local inner = max(frameWidth(panel, 380) - pad * 2, 200)
+
     local addBox = create("EditBox", panel, "InputBoxTemplate")
-    if not addBox then return end
-    addBox:SetSize(230, 24)
-    addBox:SetPoint("TOPLEFT", panel, "TOPLEFT", 12, -18)
+    if not addBox then return nil end
+    addBox:SetSize(inner * 0.46, 24)
+    addBox:SetPoint("TOPLEFT", panel, "TOPLEFT", pad, -16)
     addBox:SetAutoFocus(false)
     addBox:SetText(L["Landmark name"])
-    local function button(label, x, onClick)
+
+    -- Buttons anchor to the control on their left and take a fraction of the panel width, so they
+    -- stay inside even when the window is shrunk to its minimum (no hard-coded x=586 style offsets).
+    local function button(label, anchor, x, y, width, onClick)
         local b = create("Button", panel, "UIPanelButtonTemplate")
-        if not b then return end
-        b:SetSize(106, 24)
-        b:SetPoint("TOPLEFT", panel, "TOPLEFT", x, -16)
+        if not b then return nil end
+        b:SetSize(max(width, 40), 24)
+        if anchor then
+            b:SetPoint("TOPLEFT", anchor, "TOPRIGHT", x, y)
+        else
+            b:SetPoint("TOPLEFT", panel, "TOPLEFT", x, y)
+        end
         b:SetText(label)
         b:SetScript("OnClick", onClick)
+        return b
     end
-    button(L["Add at player"], 250, function()
+
+    local addButton = button(L["Add at player"], addBox, gap, 0, inner * 0.25, function()
         M.AddAtPlayer(addBox:GetText())
         addBox:SetText("")
+        if refreshPanel then refreshPanel() end
     end)
-    button(L["Remove"], 362, function()
+    local removeButton = button(L["Remove"], addButton, gap, 0, inner * 0.25, function()
         if selectedName then M.Remove(selectedName) else Log.Print(L["Select a landmark first."]) end
     end)
-    button(L["Share party"], 474, function() M.Share("PARTY") end)
-    button(L["Share raid"], 586, function() M.Share("RAID") end)
+    local shareWidth = (inner - 2 * gap) * 0.29
+    local partyButton = button(L["Share party"], nil, pad, -46, shareWidth, function()
+        M.Share("PARTY")
+        if refreshPanel then refreshPanel() end
+    end)
+    local raidButton = button(L["Share raid"], partyButton, gap, 0, shareWidth, function()
+        M.Share("RAID")
+        if refreshPanel then refreshPanel() end
+    end)
+    button(L["Clear all landmarks"], raidButton, gap, 0, inner - 2 * gap - shareWidth * 2, function()
+        M.Clear()
+    end)
 
     local scroll = create("ScrollFrame", panel, "UIPanelScrollFrameTemplate")
-    if not scroll then return end
-    scroll:SetPoint("TOPLEFT", panel, "TOPLEFT", 12, -56)
-    scroll:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -28, 14)
+    if not scroll then return nil end
+    scroll:SetPoint("TOPLEFT", panel, "TOPLEFT", pad, -76)
+    scroll:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -28, 12)
     local content = create("Frame", scroll)
-    if not content then return end
+    if not content then return nil end
     scroll:SetScrollChild(content)
+
+    local function header(font)
+        local fs = content:CreateFontString(nil, "ARTWORK", font)
+        fs:SetPoint("TOPLEFT", content, "TOPLEFT", 4, 0)
+        setWidth(fs, max(frameWidth(content, inner) - 14, 100))
+        return fs
+    end
+    local landmarkHeader = header("GameFontNormalSmall")
+    local noteHeader = header("GameFontNormalSmall")
+    local empty = header("GameFontDisableSmall")
+    empty:SetText(L["No landmarks yet."])
+
+    -- Rows are created only when data needs them. The cap covers every landmark the profile can
+    -- hold plus all pending offers and manual notes, instead of the old fixed 14.
     local rows = {}
-    for i = 1, 14 do
-        local row = create("Button", content)
-        if not row then break end
+    local function getRow(i)
+        local row = rows[i]
+        if row then return row end
+        if i > limit() + OFFER_LIMIT + NOTE_LIMIT then return nil end
+        row = create("Button", content)
+        if not row then return nil end
         row:SetHeight(38)
-        row:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -(i - 1) * 38)
+        row:SetPoint("TOPLEFT", content, "TOPLEFT", 0, 0)
         row:SetPoint("RIGHT", content, "RIGHT", 0, 0)
         row:SetScript("OnClick", function()
-            selectedName = row.id
-            if panelRefresh then panelRefresh() end
+            if row.kind == "landmark" and row.id then
+                selectedName = row.id
+                if panelRefresh then panelRefresh() end
+            end
         end)
         row.title = row:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
         row.title:SetPoint("TOPLEFT", row, "TOPLEFT", 4, -4)
         row.detail = row:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
         row.detail:SetPoint("TOPLEFT", row, "TOPLEFT", 4, -20)
+        -- Offer actions live on the row and are anchored to its right edge.
+        local actionW = max(min(frameWidth(content, inner) * 0.22, 96), 46)
+        local accept = create("Button", row, "UIPanelButtonTemplate")
+        if accept then
+            accept:SetSize(actionW, 22)
+            accept:SetPoint("TOPRIGHT", row, "TOPRIGHT", -6, -3)
+            accept:SetText(L["Accept"])
+            accept:SetScript("OnClick", function()
+                M.Accept(row.offerId)
+                if refreshPanel then refreshPanel() end
+            end)
+            accept:Hide()
+        end
+        local decline = create("Button", row, "UIPanelButtonTemplate")
+        if decline then
+            decline:SetSize(actionW, 22)
+            decline:SetPoint("TOPRIGHT", row, "TOPRIGHT", -10 - actionW, -3)
+            decline:SetText(L["Decline"])
+            decline:SetScript("OnClick", function()
+                M.Decline(row.offerId)
+                if refreshPanel then refreshPanel() end
+            end)
+            decline:Hide()
+        end
+        row.accept, row.decline = accept, decline
         rows[i] = row
+        return row
     end
+
     panelRefresh = function()
         local list = landmarkList() or {}
-        content:SetWidth(max(scroll:GetWidth() - 18, 200))
-        content:SetHeight(max(#list * 38, 1))
-        for i, row in ipairs(rows) do
-            local entry = list[i]
-            if entry then
-                row.id = entry.name
-                row.title:SetText(format(L["%s  (%s)"], entry.name, zoneName(entry.uiMapID)))
-                row.detail:SetText(format(L["%.1f, %.1f  |  %s  |  %s"], entry.x, entry.y,
-                    tostring(entry.note or ""), tostring(entry.owner or "")))
-                row:Show()
-            else
-                row:Hide()
-            end
+        local notes = noteList() or {}
+        local offered, available = {}, M.GetOffers()
+        for _, id in ipairs(offerOrder) do
+            if available[id] then offered[#offered + 1] = id end
         end
+        local cw = max(frameWidth(scroll, inner + 18) - 18, 200)
+        content:SetWidth(cw)
+        local actionW = max(min(cw * 0.22, 96), 46)
+        local textW = max(cw - 14, 100)
+        local y, used = 0, 0
+
+        local function placeRow(row)
+            clearPoints(row)
+            row:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -y)
+            row:SetPoint("RIGHT", content, "RIGHT", 0, 0)
+            setWidth(row.title, textW)
+            setWidth(row.detail, textW)
+            y = y + 38
+        end
+        local function placeHeader(fs, text)
+            clearPoints(fs)
+            fs:SetPoint("TOPLEFT", content, "TOPLEFT", 4, -y)
+            setWidth(fs, textW)
+            fs:SetText(text)
+            y = y + 20
+        end
+
+        -- Pending shares come first, each with its own Accept and Decline buttons.
+        for _, id in ipairs(offered) do
+            local entry = offers[id]
+            local row = getRow(used + 1)
+            if not row then break end
+            used = used + 1
+            row.kind, row.id, row.offerId = "offer", nil, id
+            placeRow(row)
+            local offerW = max(textW - 2 * actionW - 12, 60)
+            setWidth(row.title, offerW)
+            setWidth(row.detail, offerW)
+            row.title:SetText(format(L["%s  (%s)"], entry.name,
+                tostring(offerFrom[id] or L["Unknown sender"])))
+            row.detail:SetText(format(L["%.1f, %.1f  |  %s  |  %s"], entry.x, entry.y,
+                tostring(entry.note or ""), zoneName(entry.uiMapID)))
+            if row.accept then row.accept:Show() end
+            if row.decline then row.decline:Show() end
+            row:Show()
+        end
+
+        placeHeader(landmarkHeader, format(L["Landmarks (%d/%d):"], #list, limit()))
+        if #list == 0 then
+            clearPoints(empty)
+            empty:SetPoint("TOPLEFT", content, "TOPLEFT", 4, -y)
+            setWidth(empty, textW)
+            empty:Show()
+            y = y + 18
+        else
+            empty:Hide()
+        end
+        for _, entry in ipairs(list) do
+            local row = getRow(used + 1)
+            if not row then break end
+            used = used + 1
+            row.kind, row.id, row.offerId = "landmark", entry.name, nil
+            placeRow(row)
+            row.title:SetText(format(L["%s  (%s)"], entry.name, zoneName(entry.uiMapID)))
+            row.detail:SetText(format(L["%.1f, %.1f  |  %s  |  %s"], entry.x, entry.y,
+                tostring(entry.note or ""), tostring(entry.owner or "")))
+            if row.accept then row.accept:Hide() end
+            if row.decline then row.decline:Hide() end
+            row:Show()
+        end
+
+        placeHeader(noteHeader, format(L["Manual notes: %d"], #notes))
+        for _, entry in ipairs(notes) do
+            local row = getRow(used + 1)
+            if not row then break end
+            used = used + 1
+            row.kind, row.id, row.offerId = "note", nil, nil
+            placeRow(row)
+            row.title:SetText(format(L["%s  (%s)"], format(L["Note: %s"], entry.name),
+                zoneName(entry.uiMapID)))
+            row.detail:SetText(format(L["%.1f, %.1f  |  %s  |  %s"], entry.x, entry.y,
+                tostring(entry.note or ""), tostring(entry.owner or "")))
+            if row.accept then row.accept:Hide() end
+            if row.decline then row.decline:Hide() end
+            row:Show()
+        end
+
+        for i = used + 1, #rows do rows[i]:Hide() end
+        content:SetHeight(max(y, 1))
     end
+
+    refreshPanel = function()
+        local refresh = panelRefresh
+        if not (landmarkPanel and refresh) then return end
+        if inCombat() then return end
+        local ok, visible = pcall(function() return landmarkPanel:IsVisible() end)
+        if ok and not visible then return end
+        refresh()
+    end
+    M.RefreshPanel = refreshPanel
     panel:SetScript("OnShow", panelRefresh)
     panelRefresh()
+    return panel
+end
+
+local function onRefreshEvent()
+    if refreshPanel then refreshPanel() end
+end
+
+local function onSettingChanged(_, path)
+    if type(path) == "string" and sub(path, 1, 12) == "landmarkOpts" then
+        onRefreshEvent()
+    end
+end
+
+local function registerTab()
+    if tabRegistered then return true end
+    local W = ns.MainWindow
+    if not (W and type(W.RegisterTab) == "function") then return false end
+    if W.RegisterTab("landmarks", L["Landmarks"], buildPanel) then
+        M.tabKey = "landmarks"
+    elseif W.RegisterTab("pandaLandmarks", L["Landmarks"], buildPanel) then
+        M.tabKey = "pandaLandmarks"
+    else
+        return false
+    end
+    tabRegistered = true
+    return true
+end
+
+-- Register while the TOC is still loading: MainWindow refuses tabs after its own frame exists.
+registerTab()
+
+--- Show(): open this module's top tab in MainWindow.
+function M.Show()
+    local W = ns.MainWindow
+    return W and type(W.Open) == "function" and W.Open(M.tabKey or "pandaLandmarks") or false
 end
 
 ---------------------------------------------------------------------------
@@ -803,6 +1024,7 @@ function M.BuildOptions()
                     end
                     local list = landmarkList() or {}
                     while #list > v do removePin(remove(list, 1)) end
+                    if refreshPanel then refreshPanel() end
                 end,
             },
             clear = {
@@ -834,13 +1056,18 @@ function M:OnInitialize()
     end
     addCommandLines()
     if ns.Options and ns.Options.AddSection then ns.Options.AddSection("landmarks", M.BuildOptions) end
-    if ns.MainWindow and ns.MainWindow.RegisterTab then
-        ns.MainWindow.RegisterTab("landmarks", L["Landmarks"], buildPanel)
-    end
+    registerTab()
     restorePins()
+    if refreshPanel then refreshPanel() end
 end
 
 function M:OnEnable()
+    registerTab()
+    if M.RegisterMessage then
+        -- Register a stable function: refreshPanel is nil until the tab is actually built.
+        M:RegisterMessage("PQ_DB_READY", onRefreshEvent)
+        M:RegisterMessage("PQ_SETTING_CHANGED", onSettingChanged)
+    end
     if ns.Comms and ns.Comms.Register then
         ns.Comms.Register("LANDMARK_OFFER", onOffer)
         ns.Comms.Register("LANDMARK_REVOKE", onRevoke)
@@ -848,8 +1075,10 @@ function M:OnEnable()
     end
     if ns.Compat and ns.Compat.RegisterEvent then
         ns.Compat.RegisterEvent(M, "GROUP_ROSTER_UPDATE", onRosterUpdate)
+        ns.Compat.RegisterEvent(M, "PLAYER_REGEN_ENABLED", onRefreshEvent)
     elseif M.RegisterEvent then
         M:RegisterEvent("GROUP_ROSTER_UPDATE", onRosterUpdate)
+        M:RegisterEvent("PLAYER_REGEN_ENABLED", onRefreshEvent)
     end
     if ns.Compat and ns.Compat.HookTooltip and _G.GameTooltip and not tooltipHooked then
         tooltipHooked = true
@@ -866,8 +1095,19 @@ function M:OnDisable()
         ns.Comms.Unregister("LANDMARK_REVOKE", onRevoke)
         ns.Comms.Unregister("landmark", onLandmark)
     end
-    if M.UnregisterEvent then pcall(M.UnregisterEvent, M, "GROUP_ROSTER_UPDATE") end
+    if M.UnregisterMessage then
+        pcall(M.UnregisterMessage, M, "PQ_DB_READY")
+        pcall(M.UnregisterMessage, M, "PQ_SETTING_CHANGED")
+    end
+    if M.UnregisterEvent then
+        pcall(M.UnregisterEvent, M, "GROUP_ROSTER_UPDATE")
+        pcall(M.UnregisterEvent, M, "PLAYER_REGEN_ENABLED")
+    end
     clearPins()
+end
+
+function M.OnProfileChanged()
+    if refreshPanel then refreshPanel() end
 end
 
 -- Diagnostic helper: the id of a pending offer, for the click-to-accept link and the chat command.
