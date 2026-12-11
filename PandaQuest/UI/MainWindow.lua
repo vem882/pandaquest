@@ -45,18 +45,20 @@ local SCALE_MIN, SCALE_MAX = 0.6, 1.4
 -- WoW's own inventory icons, one per tab. A tab button shows the icon and puts the name in its
 -- tooltip; the name is still kept for the window title and for accessibility. `visible` is checked
 -- whenever the tabs are laid out, so Performance can appear only when debug logging is on.
+-- Only icons that the shipped options categories already use, so every game client has them.
 local TAB_ICONS = {
     quests = "Interface\\Icons\\INV_Misc_Book_09",
-    status = "Interface\\Icons\\INV_Misc_Chart_02",
+    status = "Interface\\Icons\\INV_Misc_Note_01",
     options = "Interface\\Icons\\INV_Misc_Gear_01",
-    performance = "Interface\\Icons\\INV_Misc_StopWatch_03",
+    performance = "Interface\\Icons\\Trade_Engineering",
     about = "Interface\\Icons\\INV_Misc_QuestionMark",
-    journal = "Interface\\Icons\\INV_Misc_Book_11",
+    journal = "Interface\\Icons\\INV_Misc_Book_08",
     notes = "Interface\\Icons\\INV_Scroll_03",
     landmarks = "Interface\\Icons\\INV_Misc_Map_01",
-    dailies = "Interface\\Icons\\INV_Misc_Coin_01",
-    auction = "Interface\\Icons\\INV_Misc_Coin_05",
+    dailies = "Interface\\Icons\\INV_Scroll_05",
+    auction = "Interface\\Icons\\INV_Misc_Key_03",
 }
+local DEFAULT_TAB_ICON = "Interface\\Icons\\INV_Misc_QuestionMark"
 
 local function debugVisible()
     local Options = ns.Options
@@ -547,7 +549,8 @@ function M.Decorate(browserFrame, browserWidgets)
     -- icon tabs along the header, left of the gear and close buttons. RefreshTabs lays them out
     -- (and hides the ones that are not available, such as Performance outside debug mode).
     for _, tab in ipairs(M.TABS) do
-        local b = tabButton(frame, tab.name, TAB_W, TAB_H, tab.icon or TAB_ICONS[tab.key], tab.name)
+        local b = tabButton(frame, tab.name, TAB_W, TAB_H,
+            tab.icon or TAB_ICONS[tab.key] or DEFAULT_TAB_ICON, tab.name)
         b:SetScript("OnClick", function() M.SelectTab(tab.key) end)
         tabs[tab.key] = b
     end

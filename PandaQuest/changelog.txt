@@ -1,6 +1,11 @@
+0.2.1477
+- tracker - the client's own tracker on the right stays; PandaQuest's standalone window is opt-in.
+  - existing profiles are switched once, and the option to re-enable it remains in Settings.
+- ui - every top tab now has a valid WoW icon; tabs without a known icon show a question mark.
+
 0.2.1336
-- ui - one quest tracker: the standalone right-hand window replaces the Blizzard one.
-  - the gear and the icon tab are the only ways to open the window.
+- ui - one quest tracker: the client's right-hand window stays, the standalone one is optional.
+  - the gear and the icon tab are the only ways to open the settings window.
 - ui - top tabs are WoW icons with tooltips; About & Help moved into Settings.
   - Performance appears only when debug logging is on.
 - timers - every appearance value (scale, width, opacity, fonts, spacing, colours) is a setting.
