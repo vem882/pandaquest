@@ -722,15 +722,15 @@ end
 local SINGLE_TRACKER_MIGRATION = "singleTrackerMigration"
 local function migrateSingleTracker()
     local PQ = ns.PQ
-    local profile = PQ and PQ.db and PQ.db.profile
-    if not profile or profile[SINGLE_TRACKER_MIGRATION] then return end
-    profile[SINGLE_TRACKER_MIGRATION] = true
-    if type(profile.modules) ~= "table" or profile.modules.QuestTracker == false then return end
+    local p = PQ and PQ.db and PQ.db.profile
+    if not p or p[SINGLE_TRACKER_MIGRATION] then return end
+    p[SINGLE_TRACKER_MIGRATION] = true
+    if type(p.modules) ~= "table" or p.modules.QuestTracker == false then return end
     local Options = ns.Options
     if Options and type(Options.Set) == "function" then
         Options.Set("modules.QuestTracker", false)
     else
-        profile.modules.QuestTracker = false
+        p.modules.QuestTracker = false
     end
 end
 
