@@ -1,4 +1,5 @@
 -- PandaQuestDB is loaded by the client before this addon's TOC.
+-- luacheck: globals PandaQuestDBData
 local _, ns = ...
 local pack = PandaQuestDBData
 if type(pack) == "table" and pack.api == 1 and pack.game == ns.Game.id and type(pack.Data) == "table" then

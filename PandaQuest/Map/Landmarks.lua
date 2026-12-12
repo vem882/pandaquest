@@ -745,7 +745,7 @@ local function buildPanel(panel)
         addBox:SetText("")
         if refreshPanel then refreshPanel() end
     end)
-    local removeButton = button(L["Remove"], addButton, gap, 0, inner * 0.25, function()
+    button(L["Remove"], addButton, gap, 0, inner * 0.25, function()
         if selectedName then M.Remove(selectedName) else Log.Print(L["Select a landmark first."]) end
     end)
     local shareWidth = (inner - 2 * gap) * 0.29

@@ -1,3 +1,7 @@
+0.2.1482
+- auction - pin the Auction component to 0.2.678 with the private-receipt capture fixes.
+  - clear the remaining addon lint warnings from the recent window work.
+
 0.2.1481
 - map - the world-map PQ button is off by default; when enabled it shows an icon and tooltip.
   - existing profiles get it switched off once, and the setting remains in Map icons.
