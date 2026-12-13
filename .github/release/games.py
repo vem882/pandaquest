@@ -103,6 +103,7 @@ MOP = Game(
         "Database\\Overrides\\Wowhead.lua",
         "Database\\Overrides\\Community.lua",
         "Database\\Overrides\\Advisor.lua",
+        "Database\\Overrides\\SyncInfo.lua",
         "Database\\Overrides\\Portal.lua",
         "Database\\Overrides\\Flights.lua",
     ),
@@ -128,6 +129,7 @@ def _database(folder: str, *, seed: bool) -> tuple[str, ...]:
         f"{base}\\Overrides\\Wowhead.lua",
         "Database\\Overrides\\Community.lua",
         "Database\\Overrides\\Advisor.lua",
+        "Database\\Overrides\\SyncInfo.lua",
         f"{base}\\Overrides\\Portal.lua",
     )
 

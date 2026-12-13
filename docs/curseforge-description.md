@@ -60,17 +60,24 @@ Download the Windows or Linux app and read setup instructions at
 **[pd.zroot.it/setup](https://pd.zroot.it/setup)**. Retail and PTR/beta installations may be
 recognized, but full addon and website support for those clients is still in progress.
 
+Automatic sync needs the optional **PandaQuest AppHelper** addon alongside PandaQuest. When that
+addon is installed, recording is enabled silently and the app syncs with the portal about every
+five minutes; `/pq sync` shows the last app sync and its freshness. The helper keeps its own
+outbox, so PandaQuest adds no new saved variable for it. **Without AppHelper, nothing syncs at
+all** and PandaQuest does not ask about it at login: there is no first-run consent prompt. Players
+who used the old opt-in flow can still make the choice explicitly with `/pq consent`.
+
 ### Sharing is your choice
 
-PandaQuest works without the website or Sync app. At first launch, choose whether to enable
-telemetry; recording stays off until you accept. Change your choice later with `/pq consent`
-or in Options. While recording is off, no telemetry events are recorded.
+PandaQuest works without the website, Sync app or AppHelper. Telemetry stays off unless the
+AppHelper addon is installed, and while it is off no telemetry events are recorded and nothing is
+uploaded. You can stop recording at any time in Options. The addon writes data locally and cannot
+upload anything by itself; an upload requires the separate app and helper.
 
-If you opt in, recorded data can include quest progress, quest-related kills and loot,
+When recording is on, data can include quest progress, quest-related kills and loot,
 gathering locations, travel, flight times, deaths, level-ups, equipment and character/guild
-information. The addon writes data locally and cannot upload anything itself. Uploads require
-the separate Sync app. See **[the privacy statement](https://pd.zroot.it/privacy)** for details
-and your data controls.
+information. See **[the privacy statement](https://pd.zroot.it/privacy)** for details and your
+data controls.
 
 ### Help improve PandaQuest
 

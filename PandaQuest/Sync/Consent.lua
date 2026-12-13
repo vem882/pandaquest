@@ -1,5 +1,7 @@
--- Ask once on the first login, with telemetry off until an explicit acceptance.
--- Declining or dismissing is remembered; /pq consent can reopen the choice later.
+-- No first-run question: the separate PandaQuest AppHelper addon is what makes sync possible, so
+-- when it is installed recording is enabled silently and its app does the syncing. Without it
+-- nothing is recorded, uploaded or asked about at login. /pq consent still opens the old dialog
+-- for a player who wants to make the choice by hand.
 local _, ns = ...
 
 local M = ns.PQ:GetModule("Consent")   -- an AceAddon module (Core/Const.lua)
@@ -104,19 +106,30 @@ end
 
 function M.OnInitialize() end
 
---- Ask on first use only. A recorded answer is never replaced by a login or profile change.
+local function helperInstalled()
+    local Compat = ns.Compat
+    if not (Compat and Compat.IsAddOnLoaded) then return false end
+    local ok, loaded = pcall(Compat.IsAddOnLoaded, "PandaQuest_AppHelper")
+    return ok and loaded == true and ns.GetSyncHelper() ~= nil
+end
+
+--- At login either accept silently (helper present) or keep everything off (helper absent).
+-- No popup either way: a player without the helper cannot sync, so asking would be a question with
+-- no possible "yes". /pq consent remains the explicit, manual route for an existing opt-in.
 function M.OnEnable()
-    if not M.NeedsAsking() then return end
-    -- AceDB is ready here; wait until the first login frames have settled.
-    M:ScheduleTimer(function()
-        local settings = telemetrySettings()
-        if not M.NeedsAsking() then return end
-        if settings and settings.enabled == true then
-            markAsked() -- preserve an existing opt-in without asking again
-        else
-            M.Ask()
-        end
-    end, 1)
+    local settings = telemetrySettings()
+    if not settings then return end
+    local Telemetry = ns.Telemetry
+
+    if helperInstalled() then
+        settings.asked = true
+        settings.enabled = true
+        if Telemetry and Telemetry.SetEnabled then Telemetry.SetEnabled(true) end
+    elseif settings.enabled ~= false then
+        -- No helper, no telemetry: nothing is collected locally and nothing can be uploaded.
+        settings.enabled = false
+        if Telemetry and Telemetry.SetEnabled then Telemetry.SetEnabled(false) end
+    end
 end
 
 --- A profile change cannot un-ask the question: `asked` is global, not per profile.

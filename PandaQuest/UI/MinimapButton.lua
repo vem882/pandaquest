@@ -125,8 +125,21 @@ end
 -- else on this side knows when a sync happened, so nothing else is shown.
 function M.GetLastSync()
     local sync = ns.Sync or _G.PandaQuestSync
-    if type(sync) ~= "table" then return nil end
-    local newest = max(tonumber(sync.ackUploadedThrough) or 0, tonumber(sync.flightsAckedAt) or 0)
+    local newest = 0
+    if type(sync) == "table" then
+        newest = max(tonumber(sync.ackUploadedThrough) or 0, tonumber(sync.flightsAckedAt) or 0)
+    end
+
+    -- The portal's generated timestamp and the helper's own outbox are newer than a hub ack when
+    -- the companion app has not written one back yet. Take the newest of every source we have.
+    local helperLast = ns.CallSyncHelper("GetLastSync", "number")
+    if helperLast and helperLast > newest then newest = helperLast end
+    local SyncStatus = ns.SyncStatus
+    if SyncStatus and type(SyncStatus.GetLastSync) == "function" then
+        local ok, statusLast = pcall(SyncStatus.GetLastSync)
+        if ok and type(statusLast) == "number" and statusLast > newest then newest = statusLast end
+    end
+
     if newest <= 0 then return nil end
     return newest
 end

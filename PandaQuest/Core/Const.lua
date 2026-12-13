@@ -194,7 +194,7 @@ ns.MODULE_ORDER = {
     -- Archaeology's OnInitialize takes one word out of RecipeScanner's /pq scan command and hands
     -- the rest back, so it comes after that one.
     "RecipeStore", "RecipeScanner", "Archaeology",
-    "Telemetry", "CharacterSheet", "Consent", "Community",
+    "SyncStatus", "Telemetry", "CharacterSheet", "Consent", "Community",
     -- Native implementations of the quest-helper features PandaQuest did not have yet. Comms is a
     -- shared transport and stays on; the rest are player-switchable features.
     "Comms", "Landmarks", "QuestTracker", "QuestTimers", "AchievementTracker",
@@ -303,4 +303,30 @@ ns.FILE_TABLES = { "FlightRoutes", "FlightEta", "FlightTooltip", "FlightBar", "M
                    "QuestCatalog", "QuestieDB", "Waypoint" }
 -- The Database/Overrides files each game's TOC lists, by the ns.Overrides key each one sets (the
 -- other games' TOCs carry their own data files: .github/release/games.py).
-ns.OVERRIDE_FILES = { mop = { "wowhead", "community", "portal", "flights" } }
+ns.OVERRIDE_FILES = { mop = { "wowhead", "community", "portal", "flights", "syncinfo" } }
+
+---------------------------------------------------------------------------
+-- The optional PandaQuest AppHelper addon
+---------------------------------------------------------------------------
+-- PandaQuest never owns the helper's outbox: PQ_APPHELPER is the one API we call, and every call
+-- goes through here so a broken or half-loaded helper cannot take the addon down. The helper is
+-- found by its global, not by a SavedVariable of ours, and nothing is written to it from here.
+function ns.GetSyncHelper()
+    local helper = _G.PQ_APPHELPER
+    if type(helper) == "table" then return helper end
+    return nil
+end
+
+--- ns.CallSyncHelper(method[, want], ...) -> result|nil
+-- Calls a named PQ_APPHELPER method inside pcall. `want`, when given, is the type the result must
+-- have; a wrong type, an error or an absent helper all read as nil, never as an error.
+function ns.CallSyncHelper(method, want, ...)
+    local helper = ns.GetSyncHelper()
+    if not helper then return nil end
+    local fn = helper[method]
+    if type(fn) ~= "function" then return nil end
+    local ok, result = pcall(fn, ...)
+    if not ok then return nil end
+    if want and type(result) ~= want then return nil end
+    return result
+end

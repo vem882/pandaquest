@@ -859,6 +859,19 @@ class TheTocFiles(unittest.TestCase):
             self.assertLess(files.index(r"Database\Overrides\Community.lua"), files.index(r"Database\DB.lua"))
             self.assertNotIn(r"Sync\AuctionScan.lua", files, name)
 
+    def test_generated_syncinfo_is_listed_and_versioned(self) -> None:
+        """The portal-written override must load before the database and carry a numeric version."""
+        line = r"Database\Overrides\SyncInfo.lua"
+        for name, toc in build.toc_texts().items():
+            _directives, files = toc_lines(toc)
+            self.assertIn(line, files, name)
+            self.assertLess(files.index(line), files.index(r"Database\DB.lua"), name)
+        code = (ADDON_DIR / "Database" / "Overrides" / "SyncInfo.lua").read_text(encoding="utf-8")
+        version = re.search(r"\bversion\s*=\s*([^\s,}]+)", code)
+        self.assertIsNotNone(version, "SyncInfo.lua has no version field")
+        assert version is not None
+        self.assertRegex(version.group(1), r"^\d+$", "SyncInfo.lua version must be numeric")
+
     def test_the_game_is_known_before_anything_reads_the_database(self) -> None:
         """Core/Game.lua is the first file, and the first after Core/Build.lua in the package."""
         _directives, files = toc_lines(TOC.read_text(encoding="utf-8-sig"))

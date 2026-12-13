@@ -1,3 +1,9 @@
+0.2.1585
+- sync - optional PandaQuest AppHelper drives automatic portal sync about every five minutes.
+  - with the helper installed recording is silent; without it nothing is recorded or synced.
+  - no first-run consent prompt; /pq consent stays as the explicit manual choice.
+  - /pq sync and the minimap now report app sync freshness and the helper's own status lines.
+
 0.2.1482
 - auction - pin the Auction component to 0.2.678 with the private-receipt capture fixes.
   - clear the remaining addon lint warnings from the recent window work.

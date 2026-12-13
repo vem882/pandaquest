@@ -64,6 +64,7 @@ Database\Import.lua
 Database\Zones.lua
 Database\Overrides\Community.lua
 Database\Overrides\Advisor.lua
+Database\Overrides\SyncInfo.lua
 Database\QuestieDB.lua
 Database\DB.lua
 Database\Advisor.lua
@@ -122,6 +123,7 @@ Recipes\Scanner.lua
 Recipes\Archaeology.lua
 Sync\Comms.lua
 Sync\Telemetry.lua
+Sync\Status.lua
 Sync\Trace.lua
 Sync\Character.lua
 Sync\Consent.lua

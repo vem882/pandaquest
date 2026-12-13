@@ -394,20 +394,36 @@ local function trimEvents(events, cap)
     droppedCount = droppedCount + drop
 end
 
+--- Stamps `e` and `t` onto `fields` and returns it as the event. Shared by both destinations so
+-- the helper's outbox and PandaQuestSync carry the same event shape.
+local function makeEvent(code, fields)
+    local event = fields or {}
+    event.e = code
+    event.t = floor((clock() - sessionClock) * 10 + 0.5) / 10
+    if event.t < 0 then event.t = 0 end
+    return event
+end
+
 --- Record(code, fields) -> event|nil
--- `fields` becomes the event: Record takes ownership, stamps `e` and `t` into it and stores it.
+-- `fields` becomes the event: Record takes ownership and stamps `e` and `t` into it. With the
+-- AppHelper installed the event is handed to PQ_APPHELPER.Record, which owns its own outbox; the
+-- local PandaQuestSync store is used only when that call is missing, errors or refuses the event.
 -- Returns nil (and touches nothing) whenever telemetry is off.
 function M.Record(code, fields)
     if not active then return nil end
     if type(code) ~= "string" then return nil end
 
+    local event = makeEvent(code, fields)
+    if ns.GetSyncHelper and ns.GetSyncHelper() then
+        local sent = ns.CallSyncHelper("Record", "boolean", event)
+        if sent == true then
+            recordedCount = recordedCount + 1
+            return event
+        end
+    end
+
     local current = session or M.StartSession()
     if not current then return nil end
-
-    local event = fields or {}
-    event.e = code
-    event.t = floor((clock() - sessionClock) * 10 + 0.5) / 10
-    if event.t < 0 then event.t = 0 end
 
     local events = current.events
     events[#events + 1] = event
@@ -883,7 +899,9 @@ function M.ApplySettings(off)
     if active then
         ensureStore()
         sessionClock = clock()
-        M.StartSession()
+        -- The helper owns the outbox; do not open a local session just to hold events we will not
+        -- write here. A failed helper call still falls back, and Record() starts a session then.
+        if not (ns.GetSyncHelper and ns.GetSyncHelper()) then M.StartSession() end
         rebuildRelevance()
         Log.Debug("Telemetry", "recording enabled")
     else
@@ -955,6 +973,32 @@ function M.GetStatusLines()
     if extension and extension.AppendSyncStatus then extension.AppendSyncStatus(lines) end
     local ack = formatStamp(tonumber(store.ackUploadedThrough))
     lines[#lines + 1] = format(L["Last upload confirmed: %s"], ack or L["never"])
+
+    -- AppHelper freshness and its own status lines. SyncStatus already copies the helper's lines;
+    -- keep everything guarded so a helper that changes its API cannot break `/pq sync`.
+    local SyncStatus = ns.SyncStatus
+    if SyncStatus and type(SyncStatus.GetStatusLines) == "function" then
+        local ok, extra = pcall(SyncStatus.GetStatusLines)
+        if ok and type(extra) == "table" then
+            for i = 1, #extra do
+                if type(extra[i]) == "string" then lines[#lines + 1] = extra[i] end
+            end
+        end
+    end
+    -- SyncStatus normally copies these already; ask the helper too so `/pq sync` still shows its
+    -- status when that module is unavailable. A seen-set keeps the two sources from doubling up.
+    local seen = {}
+    for i = 1, #lines do seen[lines[i]] = true end
+    local helperLines = ns.CallSyncHelper("GetStatusLines", "table")
+    if helperLines then
+        for i = 1, #helperLines do
+            local line = helperLines[i]
+            if type(line) == "string" and not seen[line] then
+                lines[#lines + 1] = line
+                seen[line] = true
+            end
+        end
+    end
 
     -- The gear snapshot is recorded by Sync/Character.lua but reported here, because /pq sync is
     -- the one place a player asks "what is this addon sending?".

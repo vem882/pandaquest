@@ -512,6 +512,35 @@ function PQ:RegisterAuctionExtension(version, extension)
     return extension.Core
 end
 
+-- Versioned bridge for the optional PandaQuest AppHelper addon. It keeps its own outbox; this only
+-- hands it the pieces of PandaQuest it needs. The helper's own API is called through
+-- ns.CallSyncHelper everywhere (pcall + strict result type), never through a raw global here.
+function PQ:RegisterSyncHelper(version, helper)
+    if version ~= 1 or type(helper) ~= "table" or ns.SyncHelper then return end
+    helper.Core = {
+        addon = PQ,
+        Game = ns.Game,
+        DB = ns.DB,
+        Log = Log,
+        Telemetry = {
+            GetSettings = ns.Telemetry and ns.Telemetry.GetSettings,
+            GetStore = ns.Telemetry and ns.Telemetry.GetStore,
+            GetStatusLines = ns.Telemetry and ns.Telemetry.GetStatusLines,
+            Record = ns.Telemetry and ns.Telemetry.Record,
+            StoreSupplementalSession = ns.Telemetry and ns.Telemetry.StoreSupplementalSession,
+        },
+    }
+    ns.SyncHelper = helper
+    if type(helper.COMMAND_LINE) == "string" then
+        ns.COMMAND_LINES[#ns.COMMAND_LINES + 1] = helper.COMMAND_LINE
+    end
+    if ns.Options and type(ns.Options.Rebuild) == "function" then
+        local ok, err = pcall(ns.Options.Rebuild)
+        if not ok then Log.Debug("Init", "Options.Rebuild after RegisterSyncHelper failed: %s", tostring(err)) end
+    end
+    return helper.Core
+end
+
 local function liveQuestXP(id)
     local questLog, lookup = _G.C_QuestLog, _G.GetQuestLogRewardXP
     if not (questLog and questLog.IsOnQuest and lookup) then return nil end
