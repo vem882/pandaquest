@@ -1203,3 +1203,7 @@ L["/pq journal - journal and notes | /pq landmark - map landmarks | /pq tracker 
 L["/pq autoquest on|off - opt-in automation | /pq profile [reset] - profiler | /pq validate - cache check"] = true
 
 L["Quest helpers"] = true
+
+L["Sync helper: %s"] = true
+L["loaded"] = true
+L["not loaded"] = true

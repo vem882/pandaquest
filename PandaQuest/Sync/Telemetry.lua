@@ -969,6 +969,12 @@ function M.GetStatusLines()
     lines[#lines + 1] = format(L["Sessions stored: %d, waiting for upload: %d"],
         #store.sessions, M.GetPendingSessionCount())
 
+    -- A player debugging "nothing syncs" needs to see whether PandaQuest actually sees the helper.
+    -- AppData.lua can refresh while the helper addon itself is still disabled, so the file's mtime
+    -- is not evidence that events can reach PandaBase.
+    local helper = ns.GetSyncHelper and ns.GetSyncHelper() or nil
+    lines[#lines + 1] = format(L["Sync helper: %s"], helper and L["loaded"] or L["not loaded"])
+
     local extension = ns.AuctionExtension
     if extension and extension.AppendSyncStatus then extension.AppendSyncStatus(lines) end
     local ack = formatStamp(tonumber(store.ackUploadedThrough))
