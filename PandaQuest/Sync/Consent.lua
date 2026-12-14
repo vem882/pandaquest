@@ -108,28 +108,61 @@ function M.OnInitialize() end
 
 local function helperInstalled()
     local Compat = ns.Compat
-    if not (Compat and Compat.IsAddOnLoaded) then return false end
+    if not (Compat and type(Compat.IsAddOnLoaded) == "function") then return false end
     local ok, loaded = pcall(Compat.IsAddOnLoaded, "PandaQuest_AppHelper")
-    return ok and loaded == true and ns.GetSyncHelper() ~= nil
+    if not (ok and loaded == true) then return false end
+    local get = ns.GetSyncHelper
+    if type(get) ~= "function" then return false end
+    local okHelper, helper = pcall(get)
+    return okHelper and helper ~= nil
+end
+
+-- Once the helper has been seen and accepted the decision is final: re-applying it on every later
+-- ADDON_LOADED would be duplicate work. The "absent" branch also runs at most once (at OnEnable),
+-- because a later helper load flips this flag and takes the "present" branch instead.
+local helperApplied = false
+
+local function applyHelperState()
+    if helperApplied then return end
+    local settings = telemetrySettings()
+    if not settings then return end
+    local Telemetry = ns.Telemetry
+    local setEnabled = Telemetry and type(Telemetry.SetEnabled) == "function"
+        and Telemetry.SetEnabled or nil
+
+    local ok, installed = pcall(helperInstalled)
+    if not ok then installed = false end
+
+    if installed then
+        -- Silent opt-in: the helper does the syncing, so there is nothing to ask.
+        helperApplied = true
+        settings.asked = true
+        settings.enabled = true
+        if setEnabled then pcall(setEnabled, true) end
+    elseif settings.enabled ~= false then
+        -- No helper, no telemetry: nothing is collected locally and nothing can be uploaded.
+        settings.enabled = false
+        if setEnabled then pcall(setEnabled, false) end
+    end
 end
 
 --- At login either accept silently (helper present) or keep everything off (helper absent).
 -- No popup either way: a player without the helper cannot sync, so asking would be a question with
 -- no possible "yes". /pq consent remains the explicit, manual route for an existing opt-in.
+-- PandaQuest_AppHelper is an OptionalDep and normally loads first, but a helper enabled at runtime
+-- (or one that still loads after us) needs a re-check when its ADDON_LOADED arrives.
 function M.OnEnable()
-    local settings = telemetrySettings()
-    if not settings then return end
-    local Telemetry = ns.Telemetry
-
-    if helperInstalled() then
-        settings.asked = true
-        settings.enabled = true
-        if Telemetry and Telemetry.SetEnabled then Telemetry.SetEnabled(true) end
-    elseif settings.enabled ~= false then
-        -- No helper, no telemetry: nothing is collected locally and nothing can be uploaded.
-        settings.enabled = false
-        if Telemetry and Telemetry.SetEnabled then Telemetry.SetEnabled(false) end
+    local onAddonLoaded = function(_, addonName)
+        if addonName == "PandaQuest_AppHelper" then applyHelperState() end
     end
+    local Compat = ns.Compat
+    if Compat and type(Compat.RegisterEvent) == "function" then
+        -- Compat.RegisterEvent pcalls and tolerates an event the client does not know.
+        Compat.RegisterEvent(M, "ADDON_LOADED", onAddonLoaded)
+    elseif type(M.RegisterEvent) == "function" then
+        pcall(M.RegisterEvent, M, "ADDON_LOADED", onAddonLoaded)
+    end
+    applyHelperState()
 end
 
 --- A profile change cannot un-ask the question: `asked` is global, not per profile.

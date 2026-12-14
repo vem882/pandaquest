@@ -3,6 +3,9 @@
   - with the helper installed recording is silent; without it nothing is recorded or synced.
   - no first-run consent prompt; /pq consent stays as the explicit manual choice.
   - /pq sync and the minimap now report app sync freshness and the helper's own status lines.
+  - fix - PandaQuest_AppHelper is now an optional dependency so PandaQuest loads after the helper.
+  - consent waits for a helper that loads late and enables silent recording when it arrives.
+  - still no automatic consent popup; telemetry stays off until the helper is present.
 
 0.2.1482
 - auction - pin the Auction component to 0.2.678 with the private-receipt capture fixes.

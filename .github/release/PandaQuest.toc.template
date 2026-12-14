@@ -20,7 +20,7 @@
 # Nothing reads or writes it any more.
 ## SavedVariables: PandaQuestDB, PandaQuestSync, PandaQuestAH, PandaQuestProf, PandaQuestOwnAuctions
 ## Dependencies: PandaQuestDB
-## OptionalDeps: TomTom, Questie, QuestieDB
+## OptionalDeps: TomTom, Questie, QuestieDB, PandaQuest_AppHelper
 ## IconTexture: Interface\AddOns\PandaQuest\Textures\icon.tga
 ## X-Website: https://github.com/vem882/pandaquest
 ## X-License: GPL-3.0
