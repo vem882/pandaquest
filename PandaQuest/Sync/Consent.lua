@@ -139,11 +139,17 @@ local function applyHelperState()
         settings.asked = true
         settings.enabled = true
         if setEnabled then pcall(setEnabled, true) end
-    elseif settings.enabled ~= false then
-        -- No helper, no telemetry: nothing is collected locally and nothing can be uploaded.
+    elseif settings.enabled == nil then
+        -- No helper and no prior answer: leave telemetry OFF (the safe default) but do not
+        -- override a value the player already chose. The local PandaQuestSync store keeps
+        -- recording when `enabled` is true -- the fallback in Telemetry.Record is what
+        -- delivered everything before the helper existed, and it still works.
+        settings.asked = true
         settings.enabled = false
         if setEnabled then pcall(setEnabled, false) end
     end
+    -- When `settings.enabled` is already true or false (the player answered /pq consent, or a
+    -- previous session set it), that answer is respected -- never silently overridden.
 end
 
 --- At login either accept silently (helper present) or keep everything off (helper absent).
