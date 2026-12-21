@@ -401,6 +401,11 @@ local function makeEvent(code, fields)
     event.e = code
     event.t = floor((clock() - sessionClock) * 10 + 0.5) / 10
     if event.t < 0 then event.t = 0 end
+    -- The AppHelper's outbox has no character of its own to ask: the event carries the identity
+    -- the addon resolved (with characterKey's realm fallbacks), so the helper's session rows can
+    -- never land on "Unknown" when the helper's own unit queries answer nothing. One string per
+    -- event; the payload stays as small as the field is decisive.
+    event.character = characterKey()
     return event
 end
 
