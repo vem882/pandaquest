@@ -1436,8 +1436,7 @@ function M.BuildOptions()
                 end }),
             look = { type = "header", order = 20, name = L["What to show"] },
             card = toggle(21, L["Distance on the arrow"],
-                L["A badge with the distance and the travel time, above the arrow. With the arrow hidden"]
-                    .. " it rides alone at the top of the screen.", "card", off),
+                L["A badge with the distance and the travel time, above the arrow. It rides alone at the top of the screen when the arrow is hidden."], "card", off),
             pinpoint = toggle(22, L["Pinpoint over the NPC"],
                 L["Up close, the quest and what to do there, framed over the NPC's head with chevrons pointing at it."],
                 "pinpoint", off),

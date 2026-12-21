@@ -177,7 +177,7 @@ local T = {
         "Etäisyys nuolessa",
     ["A badge with the distance and the travel time, above the arrow."] =
         "Merkki, etäisyys ja matka-aika nuolen yläpuolella.",
-    ["A badge with the distance and the travel time, above the arrow. With the arrow hidden it rides alone at the top of the screen."] =
+    ["A badge with the distance and the travel time, above the arrow. It rides alone at the top of the screen when the arrow is hidden."] =
         "Merkki, etäisyys ja matka-aika nuolen yläpuolella. Nuolen ollessa piilotettuna merkki pysyy yksin ruudun yläreunassa.",
     ["Pinpoint over the NPC"] =
         "Tarkka merkki NPC:n yllä",

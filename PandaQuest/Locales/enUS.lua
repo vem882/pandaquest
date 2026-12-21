@@ -136,8 +136,7 @@ L["Show TomTom's waypoint"] = true
 L["With TomTom installed, the waypoint TomTom's arrow follows is shown in PandaQuest's style."] = true
 L["What to show"] = true
 L["Distance on the arrow"] = true
-L["A badge with the distance and the travel time, above the arrow. With the arrow hidden" ..
-	" it rides alone at the top of the screen."] = true
+L["A badge with the distance and the travel time, above the arrow. It rides alone at the top of the screen when the arrow is hidden."] = true
 L["A badge with the distance and the travel time, above the arrow."] = true
 L["Pinpoint over the NPC"] = true
 L["Up close, the quest and what to do there, framed over the NPC's head with chevrons pointing at it."] = true

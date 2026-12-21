@@ -137,6 +137,14 @@ CHANNEL_DIRECTIVE = "## x-release-channel:"
 EXCLUDED_NAMES = {".git", ".gitignore", "__pycache__", ".DS_Store", "Thumbs.db", ".pytest_cache"}
 EXCLUDED_SUFFIXES = {".pyc", ".pyo", ".orig", ".rej", ".bak", ".swp"}
 
+#: The generated database data: written into any checkout the data pipeline touches, and shipped in
+#: the PandaQuestDB component, never in the core zip -- the core TOC declares
+#: ``## Dependencies: PandaQuestDB`` and the zip contract tests hold exactly that.  Without the
+#: exclusion, a checkout with fresh data packaged the tables into the core zip and the release
+#: checks failed on their own contract.
+GENERATED_DATA_PARTS = ("Database", "Data")
+GENERATED_DATA_FILES = ("Database/ZoneData.lua", "Database/Overrides/Wowhead.lua")
+
 #: Every zip entry carries these three, and nothing that varies with the clock or the umask.
 ZIP_DATE_TIME = (1980, 1, 1, 0, 0, 0)
 ZIP_EXTERNAL_ATTR = 0o644 << 16
@@ -153,7 +161,12 @@ ZIP_COMPRESS_LEVEL = 9
 def _is_excluded(relative: Path) -> bool:
     if relative.name in EXCLUDED_NAMES or relative.suffix in EXCLUDED_SUFFIXES:
         return True
-    return any(part in EXCLUDED_NAMES for part in relative.parts)
+    if any(part in EXCLUDED_NAMES for part in relative.parts):
+        return True
+    parts = relative.parts
+    if len(parts) > 2 and parts[0] == GENERATED_DATA_PARTS[0] and parts[1] == GENERATED_DATA_PARTS[1]:
+        return True
+    return relative.as_posix() in GENERATED_DATA_FILES
 
 
 def iter_addon_files(root: Path | None = None) -> Iterator[Path]:

@@ -384,13 +384,22 @@ class TheZipContract(unittest.TestCase):
         shipped file moves both sides of the comparison together and the case stays green. So
         the expected set is stated independently -- every file with an extension the addon
         actually loads or draws, whatever build.py thinks about it.
+
+        The one thing this walk does borrow from build.py is the generated-data boundary
+        (GENERATED_DATA_*): the data pipeline writes those tables into any checkout it touches,
+        and they ship in the PandaQuestDB component, not here. They are not shipped files, and
+        the mirror case above (nothing unreachable) holds the same boundary from the other side.
         """
         shipped = {".lua", ".xml", ".toc", ".tga", ".blp", ".ttf", ".otf", ".md", ".txt"}
         packaged = set(self.archive.namelist())
+        generated = set(build.GENERATED_DATA_FILES)
         expected = {
             f"{build.ADDON}/{path.relative_to(ADDON_DIR).as_posix()}"
             for path in ADDON_DIR.rglob("*")
-            if path.is_file() and path.suffix.lower() in shipped
+            if path.is_file()
+            and path.suffix.lower() in shipped
+            and path.relative_to(ADDON_DIR).as_posix() not in generated
+            and path.relative_to(ADDON_DIR).parts[:2] != build.GENERATED_DATA_PARTS
         }
         self.assertEqual(sorted(expected - packaged), [], "in PandaQuest/, not in the zip")
 
