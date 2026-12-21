@@ -141,7 +141,9 @@ EXCLUDED_SUFFIXES = {".pyc", ".pyo", ".orig", ".rej", ".bak", ".swp"}
 #: the PandaQuestDB component, never in the core zip -- the core TOC declares
 #: ``## Dependencies: PandaQuestDB`` and the zip contract tests hold exactly that.  Without the
 #: exclusion, a checkout with fresh data packaged the tables into the core zip and the release
-#: checks failed on their own contract.
+#: checks failed on their own contract.  Applied to the core zip's own walk only:
+#: :func:`components.component_entries` reads the components' trees unfiltered, because the
+#: component zips are exactly where these files belong.
 GENERATED_DATA_PARTS = ("Database", "Data")
 GENERATED_DATA_FILES = ("Database/ZoneData.lua", "Database/Overrides/Wowhead.lua")
 
@@ -161,8 +163,11 @@ ZIP_COMPRESS_LEVEL = 9
 def _is_excluded(relative: Path) -> bool:
     if relative.name in EXCLUDED_NAMES or relative.suffix in EXCLUDED_SUFFIXES:
         return True
-    if any(part in EXCLUDED_NAMES for part in relative.parts):
-        return True
+    return any(part in EXCLUDED_NAMES for part in relative.parts)
+
+
+def _is_generated_data(relative: Path) -> bool:
+    """The data pipeline's output in this tree: the DB component ships it, the core zip does not."""
     parts = relative.parts
     if len(parts) > 2 and parts[0] == GENERATED_DATA_PARTS[0] and parts[1] == GENERATED_DATA_PARTS[1]:
         return True
@@ -551,7 +556,12 @@ def entries(ident: dict[str, object], root: Path | None = None) -> dict[str, byt
     root = root or ADDON_DIR
     found: dict[str, bytes] = {}
     for src in iter_addon_files(root):
-        arc = f"{ADDON}/" + src.relative_to(root).as_posix()
+        relative = src.relative_to(root)
+        # The generated database data rides any checkout the data pipeline has touched; the core
+        # zip leaves it for the PandaQuestDB component the TOC declares as a dependency.
+        if _is_generated_data(relative):
+            continue
+        arc = f"{ADDON}/" + relative.as_posix()
         found[arc] = src.read_bytes()
 
     toc_name = f"{ADDON}/{ADDON}.toc"
