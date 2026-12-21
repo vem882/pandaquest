@@ -1105,6 +1105,21 @@ local function setPinpointText(d)
     pin.label:SetWidth(Util.Clamp(width + 56, 160, 420))
 end
 
+local function plateFor(token)
+    local NamePlates = _G.C_NamePlate
+    if not (NamePlates and NamePlates.GetNamePlateForUnit) then return nil end
+    local ok, plate = pcall(NamePlates.GetNamePlateForUnit, token)
+    return ok and plate or nil
+end
+
+local function tokenIsTarget(token)
+    local d = M.current
+    if not d or not d.npcID or type(token) ~= "string" then return false end
+    -- NpcIdFromGuid answers nil for no GUID and for a secret one (Forever), so nothing compares a secret.
+    local guid = _G.UnitGUID and _G.UnitGUID(token)
+    return M.NpcIdFromGuid(guid) == d.npcID
+end
+
 --- RefreshMarker(force): which of beam and Pinpoint shows, how bright, and the distance under the
 -- badge. The position is the nameplate's; nothing here moves the frame.
 function M.RefreshMarker(force)
@@ -1114,6 +1129,13 @@ function M.RefreshMarker(force)
     local p = profile()
     if not d or not plateToken then
         marker:Hide()
+        return
+    end
+    -- The client may hand a nameplate token to a different unit without this frame ever seeing a
+    -- plate event between two refreshes: re-verify before drawing, so the marker can never ride a
+    -- nameplate that is no longer the waypoint's NPC (the "stuck over the wrong NPC" report).
+    if not tokenIsTarget(plateToken) then
+        M.ScanNamePlates()
         return
     end
     local distance = distanceTo(d)
@@ -1156,21 +1178,6 @@ local function wantsPlate()
     local d, p = M.current, profile()
     return d ~= nil and d.npcID ~= nil and (d.kind == "turnin" or d.kind == "pickup")
         and (p.pinpoint or p.beam) and true or false
-end
-
-local function plateFor(token)
-    local NamePlates = _G.C_NamePlate
-    if not (NamePlates and NamePlates.GetNamePlateForUnit) then return nil end
-    local ok, plate = pcall(NamePlates.GetNamePlateForUnit, token)
-    return ok and plate or nil
-end
-
-local function tokenIsTarget(token)
-    local d = M.current
-    if not d or not d.npcID or type(token) ~= "string" then return false end
-    -- NpcIdFromGuid answers nil for no GUID and for a secret one (Forever), so nothing compares a secret.
-    local guid = _G.UnitGUID and _G.UnitGUID(token)
-    return M.NpcIdFromGuid(guid) == d.npcID
 end
 
 local function detach()
@@ -1429,7 +1436,8 @@ function M.BuildOptions()
                 end }),
             look = { type = "header", order = 20, name = L["What to show"] },
             card = toggle(21, L["Distance on the arrow"],
-                L["A badge with the distance and the travel time, above the arrow. With the arrow hidden it rides alone at the top of the screen."], "card", off),
+                L["A badge with the distance and the travel time, above the arrow. With the arrow hidden"]
+                    .. " it rides alone at the top of the screen.", "card", off),
             pinpoint = toggle(22, L["Pinpoint over the NPC"],
                 L["Up close, the quest and what to do there, framed over the NPC's head with chevrons pointing at it."],
                 "pinpoint", off),

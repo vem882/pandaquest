@@ -699,9 +699,12 @@ local function buildTable()
                     focusQuestID = { type = "input", order = 2, name = L["Focused quest ID"],
                         desc = L["Used by 'Focused quest'. Empty follows the quest you track in the log."],
                         arg = "nav.focusQuestID", get = getFocus, set = setFocus },
-                    includeTurnIn = toggle(3, L["Route to turn-ins"], L["Completed quests are routed back to their quest giver."], "nav.includeTurnIn"),
+                    includeTurnIn = toggle(3, L["Route to turn-ins"],
+                        L["Completed quests are routed back to their quest giver, and the Return marker is drawn over that NPC."
+                            .. " Turn this off to hide the Return markers."], "nav.includeTurnIn"),
                     includeAvailable = toggle(4, L["Route to new quests"],
-                        L["Nearby quests you could pick up are added to the route."], "nav.includeAvailable"),
+                        L["Nearby quests you could pick up are added to the route, and a pickup suggestion is drawn over the giver NPC."
+                            .. " Turn this off to hide the quest-pickup suggestions."], "nav.includeAvailable"),
                     availableRadius = range(5, L["New quest radius"], L["How far away a pickup may be to be routed to (yards)."],
                         "nav.availableRadius", 100, 5000, 50),
                     maxAvailable = range(6, L["Maximum new quests"], L["How many pickups are routed at once."],

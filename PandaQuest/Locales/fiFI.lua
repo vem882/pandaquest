@@ -305,6 +305,14 @@ local T = {
     ["Route to new quests"] = "Reititä uusiin tehtäviin",
     ["Nearby quests you could pick up are added to the route."] =
         "Lähellä olevat otettavissa olevat tehtävät lisätään reitille.",
+    ["Completed quests are routed back to their quest giver, and the Return marker is drawn over that NPC" ..
+        ". Turn this off to hide the Return markers."] =
+        "Valmiit tehtävät reititetään takaisin tehtäviantajalle, ja Return-merkki piirretään sen ylle."
+            .. " Ota tämä pois piilottaaksesi Return-merkit.",
+    ["Nearby quests you could pick up are added to the route, and a pickup suggestion is drawn over the giver NPC" ..
+        ". Turn this off to hide the quest-pickup suggestions."] =
+        "Lähellä olevat tehtävät, jotka voisit ottaa, lisätään reittiin, ja ottoehdotus piirretään antajan NPC:n ylle."
+            .. " Ota tämä pois piilottaaksesi tehtävien ottoehdotukset.",
     ["New quest radius"] = "Uusien tehtävien säde",
     ["How far away a pickup may be to be routed to (yards)."] = "Kuinka kaukana otettava tehtävä saa olla (jaardia).",
     ["Maximum new quests"] = "Uusien tehtävien enimmäismäärä",

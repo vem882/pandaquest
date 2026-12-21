@@ -136,7 +136,8 @@ L["Show TomTom's waypoint"] = true
 L["With TomTom installed, the waypoint TomTom's arrow follows is shown in PandaQuest's style."] = true
 L["What to show"] = true
 L["Distance on the arrow"] = true
-L["A badge with the distance and the travel time, above the arrow. With the arrow hidden it rides alone at the top of the screen."] = true
+L["A badge with the distance and the travel time, above the arrow. With the arrow hidden" ..
+	" it rides alone at the top of the screen."] = true
 L["A badge with the distance and the travel time, above the arrow."] = true
 L["Pinpoint over the NPC"] = true
 L["Up close, the quest and what to do there, framed over the NPC's head with chevrons pointing at it."] = true
@@ -237,6 +238,10 @@ L["Route to turn-ins"] = true
 L["Completed quests are routed back to their quest giver."] = true
 L["Route to new quests"] = true
 L["Nearby quests you could pick up are added to the route."] = true
+L["Completed quests are routed back to their quest giver, and the Return marker is drawn over that NPC" ..
+	". Turn this off to hide the Return markers."] = true
+L["Nearby quests you could pick up are added to the route, and a pickup suggestion is drawn over the giver NPC" ..
+	". Turn this off to hide the quest-pickup suggestions."] = true
 L["New quest radius"] = true
 L["How far away a pickup may be to be routed to (yards)."] = true
 L["Maximum new quests"] = true
